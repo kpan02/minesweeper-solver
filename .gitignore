@@ -1,9 +1,13 @@
 # Python
+backend/.venv/
+backend/.venv-mac/
 backend/venv/
 __pycache__/
+*.py[cod]
 
 # Node
 frontend/node_modules/
+frontend/dist/
 dist/
 
 # OS

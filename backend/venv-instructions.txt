@@ -1,11 +1,12 @@
-# On Windows (cmd)
+Create and activate a virtualenv from the backend folder:
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+On Windows:
+
 .venv\Scripts\activate
 
-# On Windows (PowerShell)
-.venv\Scripts\Activate.ps1
+Then install dependencies:
 
-# On Git Bash or WSL
-source .venv/Scripts/activate
-
-
-deactivate
+pip install -r requirements.txt

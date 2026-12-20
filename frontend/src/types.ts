@@ -1,0 +1,20 @@
+export type CellState = 'closed' | 'flag' | 'number' | 'mine' | 'opened' | 'unknown' | 'error'
+export type Hint = 'safe' | 'mine' | null
+
+export type Cell = {
+  x: number
+  y: number
+  state: CellState
+  value: number | null
+  hint: Hint
+}
+
+export type SolveResult = {
+  width: number
+  height: number
+  cells: Cell[][]
+  safe: { x: number; y: number }[]
+  mines: { x: number; y: number }[]
+  certain: boolean
+  summary: string
+}
