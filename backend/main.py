@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -6,6 +6,7 @@ from extractor.parse_html import parse_board
 from solver import solve_board
 
 app = FastAPI(title="Minesweeper Solver")
+api = APIRouter(prefix="/api")
 
 app.add_middleware(
     CORSMiddleware,
@@ -23,14 +24,17 @@ class SolveRequest(BaseModel):
     html: str = Field(..., min_length=1)
 
 
-@app.get("/health")
+@api.get("/health")
 def health():
     return {"ok": True}
 
 
-@app.post("/solve")
+@api.post("/solve")
 def solve(payload: SolveRequest):
     try:
         return solve_board(parse_board(payload.html))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+app.include_router(api)

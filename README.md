@@ -22,7 +22,13 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The backend health check is [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health).
+
+## Deploy on Vercel
+
+Import the repository as one project. Keep the root directory as `./` and use the Services preset so the Vite frontend and FastAPI backend deploy together.
+
+`vercel.json` sends `/api/*` to the backend and every other path to the frontend. No environment variables are required. After the first deploy, open `/api/health` on the Vercel URL and confirm it returns `{"ok":true}`.
 
 ## Copy a board
 
