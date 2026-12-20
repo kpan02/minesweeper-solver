@@ -1,11 +1,10 @@
 from collections import Counter
 from itertools import combinations
-from typing import Iterable, List, Optional, Set, Tuple
+from typing import Iterable, List, Optional, Set
 
 from extractor.parse_html import Cell
+from probability import Constraint, Coord, ProbabilityLimit, mine_probabilities
 
-Coord = Tuple[int, int]
-Constraint = tuple[frozenset[Coord], int]
 MAX_VALIDATION_STEPS = 10_000
 MAX_VALIDATION_DEPTH = 200
 NEIGHBOR_OFFSETS = (
@@ -26,18 +25,48 @@ def solve_board(grid: List[List[Cell]], remaining_mines: Optional[int] = None) -
 
     constraints = _build_constraints(grid)
     flag_count = sum(cell.state == "flag" for row in grid for cell in row)
+    closed = frozenset(
+        (cell.x, cell.y) for row in grid for cell in row if cell.state == "closed"
+    )
     if remaining_mines is not None:
-        constraints.add(_mine_count_constraint(grid, remaining_mines))
+        if remaining_mines < 0:
+            raise ValueError("The mine counter is negative. Check your flags and copy the board again.")
+        # The counter has already excluded flags.
+        constraints.add((closed, remaining_mines))
 
     safes, mines, unresolved = _deduce_moves(constraints)
-    _validate_unresolved(unresolved)
+    probabilities = {}
+    if remaining_mines is None:
+        _validate_unresolved(unresolved)
+    else:
+        unknown = closed - safes - mines
+        left = remaining_mines - len(mines)
+        # Keep the global rule out of the local regions: it would connect
+        # every closed cell, including those far away from any clue.
+        local = unresolved - {(unknown, left)}
+        try:
+            risks = mine_probabilities(unknown, _regions(local), left)
+        except ProbabilityLimit:
+            # A partial count is not a probability. Fall back to verified hints.
+            _validate_unresolved(unresolved)
+        else:
+            if risks is None:
+                raise Contradiction()
+            for coord, risk in risks.items():
+                if risk == 0:
+                    safes.add(coord)
+                elif risk == 1:
+                    mines.add(coord)
+                else:
+                    probabilities[coord] = float(risk)
+
     safe_moves = sorted(safes)
     mine_moves = sorted(mines)
 
     return {
         "width": len(grid[0]),
         "height": len(grid),
-        "cells": _annotate_cells(grid, safes, mines),
+        "cells": _annotate_cells(grid, safes, mines, probabilities),
         "safe": [{"x": x, "y": y} for x, y in safe_moves],
         "mines": [{"x": x, "y": y} for x, y in mine_moves],
         "certain": bool(safe_moves or mine_moves),
@@ -75,22 +104,6 @@ def _build_constraints(grid: List[List[Cell]]) -> set[Constraint]:
             constraints.add((frozenset(unknown), cell.value - flagged))
 
     return constraints
-
-
-def _mine_count_constraint(grid: List[List[Cell]], remaining_mines: int) -> Constraint:
-    """The counter is mines left after flags, so it applies to every unflagged closed cell."""
-    if remaining_mines < 0:
-        raise ValueError("The mine counter is negative. Check your flags and copy the board again.")
-
-    closed = {
-        (cell.x, cell.y)
-        for row in grid
-        for cell in row
-        if cell.state == "closed"
-    }
-    if remaining_mines > len(closed):
-        raise Contradiction()
-    return frozenset(closed), remaining_mines
 
 
 def _deduce_moves(
@@ -170,6 +183,10 @@ def _validate_unresolved(constraints: set[Constraint]) -> None:
         # Each trial can split a region. Solving the pieces independently avoids
         # retrying every layout of one piece when a different piece is impossible.
         for region in _regions(remaining):
+            # A single rule already passed the bounds check. In particular,
+            # don't recurse through every cell covered only by the counter.
+            if len(region) == 1:
+                continue
             frequency = Counter(c for cells, _ in region for c in cells)
             cell = max(frequency, key=lambda c: (frequency[c], c))
             if not any(possible(region | {(frozenset({cell}), n)}, depth + 1) for n in (0, 1)):
@@ -191,6 +208,7 @@ def _annotate_cells(
     grid: List[List[Cell]],
     safe_moves: Set[Coord],
     mine_moves: Set[Coord],
+    probabilities: dict[Coord, float],
 ) -> List[List[dict]]:
     payload = []
     for row in grid:
@@ -198,16 +216,20 @@ def _annotate_cells(
         for cell in row:
             coord = (cell.x, cell.y)
             hint = None
+            risk = probabilities.get(coord)
             if coord in safe_moves:
                 hint = "safe"
+                risk = 0.0
             elif coord in mine_moves:
                 hint = "mine"
+                risk = 1.0
             payload_row.append({
                 "x": cell.x,
                 "y": cell.y,
                 "state": cell.state,
                 "value": cell.value,
                 "hint": hint,
+                "mine_probability": risk,
             })
         payload.append(payload_row)
     return payload

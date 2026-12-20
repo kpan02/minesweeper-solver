@@ -67,30 +67,27 @@ def _read_remaining_mines(soup: BeautifulSoup) -> Optional[int]:
     digits = []
     for node in soup.find_all(id=MINE_COUNTER_ID_PATTERN):
         place = int(str(node["id"]).rsplit("_", 1)[1])
-        digit = _read_counter_digit(node)
-        if digit is None:
-            continue
-        digits.append((place, digit))
+        matches = [
+            match.group(1) for name in node.get_attribute_list("class")
+            if (match := MINE_DIGIT_CLASS_PATTERN.fullmatch(name or ""))
+        ]
+        if len(matches) != 1:
+            raise ValueError("Could not read the mine counter. Copy the board again.")
+        digits.append((place, matches[0]))
 
     if not digits:
         return None
 
-    digits.sort(reverse=True)
-    text = "".join(digit for _, digit in digits)
-    if text.count("-") > 1 or ("-" in text and not text.startswith("-")):
+    # Never silently compress a missing or duplicate digit into a different
+    # mine count: that could make a risky cell appear safe.
+    digits.sort()
+    if any(place != 10 ** i for i, (place, _) in enumerate(digits)):
         raise ValueError("Could not read the mine counter. Copy the board again.")
+    text = "".join(digit for _, digit in reversed(digits))
     try:
         return int(text)
     except ValueError as exc:
         raise ValueError("Could not read the mine counter. Copy the board again.") from exc
-
-
-def _read_counter_digit(node: Tag) -> Optional[str]:
-    for class_name in node.get_attribute_list("class"):
-        match = MINE_DIGIT_CLASS_PATTERN.fullmatch(class_name or "")
-        if match:
-            return match.group(1)
-    return None
 
 
 def _read_cell(node: Tag) -> Cell:

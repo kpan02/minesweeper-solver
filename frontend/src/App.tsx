@@ -9,6 +9,7 @@ function App() {
   const [result, setResult] = useState<SolveResult | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
 
   async function solveHtml(nextHtml: string) {
     setLoading(true)
@@ -92,8 +93,17 @@ function App() {
               <div className="legend">
                 <span><i className="swatch safe" /> Safe to click</span>
                 <span><i className="swatch mine" /> Flag this mine</span>
-                <span><i className="swatch closed" /> Still unknown</span>
+                {uncertainCell && (
+                  <span>
+                    <i className="swatch closed" /> {uncertainCell.mine_probability != null ? 'Mine risk (%)' : 'Still unknown'}
+                  </span>
+                )}
               </div>
+              {uncertainCell && uncertainCell.mine_probability == null && (
+                <p>{result.remaining_mines == null
+                  ? 'Include the mine counter to see probabilities.'
+                  : 'This board is too complex for exact probabilities.'}</p>
+              )}
             </div>
           ) : null}
         </aside>

@@ -57,6 +57,16 @@ class ParserTests(unittest.TestCase):
         game = parse_game(EXAMPLE_HTML)
         self.assertIsNone(game.remaining_mines)
 
+    def test_bad_counter_cannot_turn_into_a_smaller_total(self):
+        units = '<div id="top_area_mines_1" class="hd_top-area-num0"></div>'
+        for extra in (
+            units,
+            '<div id="top_area_mines_10" class="unreadable"></div>',
+            '<div id="top_area_mines_100" class="hd_top-area-num1"></div>',
+        ):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "mine counter"):
+                parse_game(units + extra + '<div id="cell_0_0" class="hd_closed"></div>')
+
     def test_negative_mine_counter(self):
         game = parse_game("""
             <div id="top_area_mines_100" class="hd_top-area-num-"></div>

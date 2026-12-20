@@ -214,6 +214,13 @@ textarea:focus {
     inset -3px -3px 0 #909090;
 }
 
+.cell.risk {
+  color: #171717;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .cell.number,
 .cell.opened,
 .cell.flag {

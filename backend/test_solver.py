@@ -1,5 +1,5 @@
 import unittest
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 from random import Random
 from unittest.mock import patch
@@ -45,6 +45,55 @@ class SolverTests(unittest.TestCase):
         self.assertFalse(result["certain"])
         self.assertEqual(result["mines"], [])
         self.assertEqual(result["safe"], [])
+        self.assertTrue(all(cell["mine_probability"] is None for cell in result["cells"][0]))
+
+    def test_probabilities_weight_free_cells_and_account_for_flags(self):
+        # One layout mines both ends. Three others mine the center and
+        # exactly one of the three cells outside the clues.
+        result = solve_board(board(".1.1...."), remaining_mines=2)
+        self.assertEqual([c["mine_probability"] for c in result["cells"][0]],
+                         [0.25, None, 0.75, None, 0.25, 0.25, 0.25, 0.25])
+        result = solve_board(board("F2.1..."), remaining_mines=2)
+        self.assertEqual([c["mine_probability"] for c in result["cells"][0]],
+                         [None, None, 1, None, 0, 0.5, 0.5])
+
+    def test_global_count_forces_moves_across_regions(self):
+        result = solve_board(board(".1.1...1.1."), remaining_mines=2)
+        self.assertEqual([c["hint"] for c in result["cells"][0]],
+                         ["safe", None, "mine", None, "safe", "safe", "safe",
+                          None, "mine", None, "safe"])
+        with self.assertRaises(Contradiction):
+            solve_board(board(".1...1."), remaining_mines=1)
+
+    def test_probability_limit_keeps_only_verified_hints(self):
+        with patch("probability.MAX_STATES", 0):
+            result = solve_board(board("0..1..1."), remaining_mines=2)
+        self.assertEqual([c["mine_probability"] for c in result["cells"][0]],
+                         [None, 0, None, None, None, None, None, None])
+        self.assertEqual(result["safe"], [{"x": 1, "y": 0}])
+
+    def test_probabilities_match_exhaustive_placements(self):
+        # Group every placement by what a player would see, independently
+        # of the solver's constraint reduction and weighting.
+        cells = [(x, y) for y in range(3) for x in range(4)]
+        opened = [(0, 0), (2, 1), (0, 2)]
+        hidden = [c for c in cells if c not in opened]
+        for count in range(len(hidden) + 1):
+            layouts = {}
+            for mines in combinations(hidden, count):
+                clues = tuple(sum(max(abs(x - i), abs(y - j)) == 1 for i, j in mines)
+                              for x, y in opened)
+                layouts.setdefault(clues, []).append(mines)
+            for clues, placements in layouts.items():
+                grid = board("....", "....", "....")
+                for (x, y), clue in zip(opened, clues):
+                    grid[y][x] = Cell(x, y, "number", clue)
+                result = solve_board(grid, remaining_mines=count)
+                for x, y in hidden:
+                    p = sum((x, y) in mines for mines in placements) / len(placements)
+                    cell = result["cells"][y][x]
+                    self.assertEqual(cell["mine_probability"], p)
+                    self.assertEqual(cell["hint"], {0: "safe", 1: "mine"}.get(p))
 
     def test_impossible_boards(self):
         for rows in [
@@ -110,12 +159,17 @@ class SolverTests(unittest.TestCase):
                 count = len(mines.intersection(neighbors[x, y]))
                 grid[y][x] = Cell(x, y, "number", count)
 
-            with self.subTest(index=index):
-                result = solve_board(grid)
-                for move in result["safe"]:
-                    self.assertNotIn((move["x"], move["y"]), mines)
-                for move in result["mines"]:
-                    self.assertIn((move["x"], move["y"]), mines)
+            for counter in (None, 99):
+                with self.subTest(index=index, counter=counter):
+                    result = solve_board(grid, remaining_mines=counter)
+                    for move in result["safe"]:
+                        self.assertNotIn((move["x"], move["y"]), mines)
+                    for move in result["mines"]:
+                        self.assertIn((move["x"], move["y"]), mines)
+                    if counter is not None:
+                        risks = [c["mine_probability"] for row in result["cells"] for c in row
+                                 if c["state"] == "closed"]
+                        self.assertAlmostEqual(sum(risks), counter)
 
     def test_remaining_mine_count_finds_endgame_moves(self):
         isolated = board(".")
@@ -157,3 +211,11 @@ class SolverTests(unittest.TestCase):
             for move in result[key]:
                 cell = result["cells"][move["y"]][move["x"]]
                 self.assertEqual((cell["state"], cell["hint"]), ("closed", hint))
+
+    def test_expert_probabilities_sum_to_counter(self):
+        grid = parse_board(EXAMPLE_HTML.read_text(encoding="utf-8"))
+        result = solve_board(grid, remaining_mines=78)
+        risks = [c["mine_probability"] for row in result["cells"] for c in row
+                 if c["state"] == "closed"]
+        self.assertAlmostEqual(sum(risks), 78)
+        self.assertEqual(result["total_mines"], 99)

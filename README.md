@@ -38,7 +38,9 @@ The game builds the board in the browser, so View Source will not work. Start a 
 copy(document.body.outerHTML)
 ```
 
-Paste that HTML into the app, or use **Paste from clipboard**. Copy a fresh snapshot after each move. A full-page paste includes the remaining-mine counter, and the solver uses that count. Copying only `#AreaBlock` still works, but then the total mine count is unknown.
+Paste that HTML into the app, or use **Paste from clipboard**. Copy a fresh snapshot after each move. You can also copy just `#game` if it contains the board and mine counter. A grid alone (`#AreaBlock` or `#CellsBlock`) still gives logical hints, but not percentages.
+
+Numbers on raised gray cells are the percentage chance of a mine, rounded to whole numbers. Hover for more precision. The solver treats all placements matching the clues, flags and remaining mine count as equally likely. Only exact certainties get green checks or solid red tiles. If counting exceeds the work limit, the solver omits percentages and tries to verify the logical hints alone.
 
 Hints assume your flags are correct. The solver checks that the visible clues and flags admit a mine placement. It rejects contradictions, but a misplaced flag can still be consistent with the visible clues. If verification reaches its search limit, the app returns an error instead of partial hints.
 

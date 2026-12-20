@@ -7,6 +7,7 @@ export type Cell = {
   state: CellState
   value: number | null
   hint: Hint
+  mine_probability: number | null
 }
 
 export type SolveResult = {

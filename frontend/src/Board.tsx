@@ -1,4 +1,4 @@
-import { cellClassName, cellLabel } from './cellView'
+import { cellClassName, cellLabel, cellTitle } from './cellView'
 import type { SolveResult } from './types'
 
 type BoardProps = {
@@ -16,7 +16,7 @@ export function Board({ result }: BoardProps) {
           <div
             key={`${cell.x}-${cell.y}`}
             className={cellClassName(cell)}
-            title={`(${cell.x}, ${cell.y})`}
+            title={cellTitle(cell)}
           >
             {cellLabel(cell)}
           </div>
