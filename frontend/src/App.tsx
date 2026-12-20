@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { solveBoard } from './api'
 import { Board } from './Board'
+import { lowestRiskKeys } from './cellView'
 import type { SolveResult } from './types'
 import './App.css'
 
@@ -10,6 +11,7 @@ function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
+  const showLowestRisk = result ? lowestRiskKeys(result).size > 0 : false
 
   async function solveHtml(nextHtml: string) {
     setLoading(true)
@@ -97,6 +99,9 @@ function App() {
                   <span>
                     <i className="swatch closed" /> {uncertainCell.mine_probability != null ? 'Mine risk (%)' : 'Still unknown'}
                   </span>
+                )}
+                {showLowestRisk && (
+                  <span><i className="swatch lowest" /> Lowest mine risk</span>
                 )}
               </div>
               {uncertainCell && uncertainCell.mine_probability == null && (

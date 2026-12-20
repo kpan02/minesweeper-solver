@@ -163,6 +163,7 @@ textarea:focus {
 .swatch.safe { background: #3ecf8e; }
 .swatch.mine { background: #ff6b6b; }
 .swatch.closed { background: #c0c0c0; }
+.swatch.lowest { background: #67a3f7; }
 
 .stage {
   display: grid;
@@ -219,6 +220,14 @@ textarea:focus {
   font-size: 12px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+
+.cell.lowest-risk {
+  background: #67a3f7;
+  color: #062047;
+  border-color: #1d4ed8;
+  box-shadow: none;
+  font-weight: 700;
 }
 
 .cell.number,

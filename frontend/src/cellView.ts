@@ -1,4 +1,4 @@
-import type { Cell } from './types'
+import type { Cell, SolveResult } from './types'
 
 const NUMBER_CLASS: Record<number, string> = {
   1: 'n1',
@@ -15,6 +15,31 @@ function hasRisk(cell: Cell): cell is Cell & { mine_probability: number } {
   return cell.state === 'closed' && !cell.hint && cell.mine_probability != null
 }
 
+function cellKey(cell: Cell): string {
+  return `${cell.x}-${cell.y}`
+}
+
+/** When a guess is required, mark every remaining cell tied for the lowest mine risk. */
+export function lowestRiskKeys(result: SolveResult): Set<string> {
+  const cells = result.cells.flat()
+  if (cells.some(cell => cell.hint === 'safe')) {
+    return new Set()
+  }
+
+  const remaining = cells.filter(hasRisk)
+  const unhintedClosed = cells.filter(cell => cell.state === 'closed' && !cell.hint)
+  if (remaining.length === 0 || remaining.length !== unhintedClosed.length) {
+    return new Set()
+  }
+
+  const lowest = Math.min(...remaining.map(cell => cell.mine_probability))
+  return new Set(
+    remaining
+      .filter(cell => Math.abs(cell.mine_probability - lowest) <= 1e-12)
+      .map(cellKey),
+  )
+}
+
 function riskLabel(probability: number, precision = 0): string {
   const percent = Number((probability * 100).toFixed(precision))
   if (percent === 0) return precision ? '<0.01' : '<1'
@@ -22,9 +47,11 @@ function riskLabel(probability: number, precision = 0): string {
   return String(percent)
 }
 
-export function cellTitle(cell: Cell): string {
+export function cellTitle(cell: Cell, lowestRisk = false): string {
   const position = `(${cell.x}, ${cell.y})`
-  return hasRisk(cell) ? `${position} · ${riskLabel(cell.mine_probability, 2)}% mine risk` : position
+  if (!hasRisk(cell)) return position
+  const risk = `${position} · ${riskLabel(cell.mine_probability, 2)}% mine risk`
+  return lowestRisk ? `${risk} · lowest` : risk
 }
 
 export function cellLabel(cell: Cell): string {
@@ -37,7 +64,7 @@ export function cellLabel(cell: Cell): string {
   return ''
 }
 
-export function cellClassName(cell: Cell): string {
+export function cellClassName(cell: Cell, lowestRisk = false): string {
   const classes = ['cell', cell.state]
   if (cell.state === 'number' && cell.value) {
     classes.push(NUMBER_CLASS[cell.value] ?? '')
@@ -46,6 +73,7 @@ export function cellClassName(cell: Cell): string {
     classes.push(`hint-${cell.hint}`)
   } else if (hasRisk(cell)) {
     classes.push('risk')
+    if (lowestRisk) classes.push('lowest-risk')
   }
   return classes.filter(Boolean).join(' ')
 }
