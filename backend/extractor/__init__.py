@@ -1,3 +1,3 @@
-from .parse_html import Cell, parse_board
+from .parse_html import Cell, ParsedBoard, parse_board, parse_game
 
-__all__ = ["Cell", "parse_board"]
+__all__ = ["Cell", "ParsedBoard", "parse_board", "parse_game"]

@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from .parse_html import parse_board
+from .parse_html import parse_board, parse_game
 
 EXAMPLE_HTML = Path(__file__).with_name("example_html.txt").read_text(encoding="utf-8")
 
@@ -39,6 +39,39 @@ class ParserTests(unittest.TestCase):
                       'id="cell_1_0" data-y="-1"', 'id="cell_999999999_0"'):
             with self.subTest(attrs=attrs), self.assertRaises(ValueError):
                 parse_board(first + f'<div {attrs} class="hd_closed"></div>')
+
+    def test_full_page_reads_remaining_mines(self):
+        game = parse_game("""
+            <div id="top_area_mines_100" class="hd_top-area-num0"></div>
+            <div id="top_area_mines_10" class="top-area-num hd_top-area-num8"></div>
+            <div id="top_area_mines_1" class="hd_top-area-num1"></div>
+            <div id="CellsBlock">
+                <div id="cell_0_0" class="hd_opened hd_type1"></div>
+                <div id="cell_1_0" class="hd_closed hd_flag"></div>
+            </div>
+        """)
+        self.assertEqual(game.remaining_mines, 81)
+        self.assertEqual(game.cells[0][1].state, "flag")
+
+    def test_area_block_without_counter_has_no_remaining_mines(self):
+        game = parse_game(EXAMPLE_HTML)
+        self.assertIsNone(game.remaining_mines)
+
+    def test_negative_mine_counter(self):
+        game = parse_game("""
+            <div id="top_area_mines_100" class="hd_top-area-num-"></div>
+            <div id="top_area_mines_10" class="hd_top-area-num0"></div>
+            <div id="top_area_mines_1" class="hd_top-area-num2"></div>
+            <div id="cell_0_0" class="hd_closed"></div>
+        """)
+        self.assertEqual(game.remaining_mines, -2)
+
+    def test_full_page_prefers_cells_block(self):
+        grid = parse_board("""
+            <div id="cell_0_0" class="hd_closed"></div>
+            <div id="CellsBlock"><div id="cell_0_0" class="hd_closed hd_flag"></div></div>
+        """)
+        self.assertEqual(grid[0][0].state, "flag")
 
     def test_unusable_cell_states(self):
         for classes in ("", "hd_opened hd_type9", "hd_opened hd_type1 hd_type2",

@@ -5,6 +5,8 @@ from typing import List, Literal, Optional
 from bs4 import BeautifulSoup, Tag
 
 CELL_ID_PATTERN = re.compile(r"^cell_(\d+)_(\d+)$")
+MINE_COUNTER_ID_PATTERN = re.compile(r"^top_area_mines_(\d+)$")
+MINE_DIGIT_CLASS_PATTERN = re.compile(r"^(?:hd|hdd)_top-area-num(-|\d)$")
 
 
 @dataclass
@@ -18,17 +20,27 @@ class Cell:
         return f"{self.state}:{self.value}" if self.value is not None else self.state
 
 
+@dataclass
+class ParsedBoard:
+    cells: List[List[Cell]]
+    remaining_mines: Optional[int] = None
+
+
 def parse_board(html: str) -> List[List[Cell]]:
+    """Parse just the cell grid. Prefer parse_game() when the mine counter matters."""
+    return parse_game(html).cells
+
+
+def parse_game(html: str) -> ParsedBoard:
     """
     Parse a Minesweeper.online board from HTML.
 
-    Prefers cells inside #AreaBlock, then falls back to any cell_* nodes in the
-    pasted markup. Coordinates come from data-x/data-y when present, otherwise
-    from the cell id. Returns a 2D grid indexed as grid[y][x].
+    Accepts a full page paste, #AreaBlock, or #CellsBlock. Coordinates come from
+    data-x/data-y when present, otherwise from the cell id. The remaining-mine
+    counter is read when the paste includes the top-area digits.
     """
     soup = BeautifulSoup(html, "html.parser")
-    area_block = soup.find(id="AreaBlock")
-    root = area_block if area_block else soup
+    root = soup.find(id="AreaBlock") or soup.find(id="CellsBlock") or soup
     cell_nodes = root.find_all(id=CELL_ID_PATTERN)
     if not cell_nodes:
         raise ValueError("No Minesweeper cells found in HTML")
@@ -44,8 +56,41 @@ def parse_board(html: str) -> List[List[Cell]]:
     width = max(x for x, _ in board) + 1
     height = max(y for _, y in board) + 1
     if width * height != len(board):
-        raise ValueError("Incomplete board. Copy the entire AreaBlock element.")
-    return [[board[x, y] for x in range(width)] for y in range(height)]
+        raise ValueError("Incomplete board. Copy the entire board.")
+    return ParsedBoard(
+        cells=[[board[x, y] for x in range(width)] for y in range(height)],
+        remaining_mines=_read_remaining_mines(soup),
+    )
+
+
+def _read_remaining_mines(soup: BeautifulSoup) -> Optional[int]:
+    digits = []
+    for node in soup.find_all(id=MINE_COUNTER_ID_PATTERN):
+        place = int(str(node["id"]).rsplit("_", 1)[1])
+        digit = _read_counter_digit(node)
+        if digit is None:
+            continue
+        digits.append((place, digit))
+
+    if not digits:
+        return None
+
+    digits.sort(reverse=True)
+    text = "".join(digit for _, digit in digits)
+    if text.count("-") > 1 or ("-" in text and not text.startswith("-")):
+        raise ValueError("Could not read the mine counter. Copy the board again.")
+    try:
+        return int(text)
+    except ValueError as exc:
+        raise ValueError("Could not read the mine counter. Copy the board again.") from exc
+
+
+def _read_counter_digit(node: Tag) -> Optional[str]:
+    for class_name in node.get_attribute_list("class"):
+        match = MINE_DIGIT_CLASS_PATTERN.fullmatch(class_name or "")
+        if match:
+            return match.group(1)
+    return None
 
 
 def _read_cell(node: Tag) -> Cell:

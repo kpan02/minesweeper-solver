@@ -16,5 +16,6 @@ export type SolveResult = {
   safe: { x: number; y: number }[]
   mines: { x: number; y: number }[]
   certain: boolean
-  summary: string
+  remaining_mines: number | null
+  total_mines: number | null
 }

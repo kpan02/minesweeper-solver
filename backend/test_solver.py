@@ -117,6 +117,38 @@ class SolverTests(unittest.TestCase):
                 for move in result["mines"]:
                     self.assertIn((move["x"], move["y"]), mines)
 
+    def test_remaining_mine_count_finds_endgame_moves(self):
+        isolated = board(".")
+        self.assertFalse(solve_board(isolated)["certain"])
+
+        safe = solve_board(isolated, remaining_mines=0)
+        self.assertEqual(safe["safe"], [{"x": 0, "y": 0}])
+        self.assertEqual(safe["mines"], [])
+        self.assertEqual((safe["remaining_mines"], safe["total_mines"]), (0, 0))
+
+        mine = solve_board(isolated, remaining_mines=1)
+        self.assertEqual(mine["mines"], [{"x": 0, "y": 0}])
+        self.assertEqual(mine["safe"], [])
+        self.assertEqual((mine["remaining_mines"], mine["total_mines"]), (1, 1))
+
+    def test_remaining_mine_count_rejects_impossible_totals(self):
+        with self.assertRaises(Contradiction):
+            solve_board(board("."), remaining_mines=2)
+        with self.assertRaisesRegex(ValueError, "negative"):
+            solve_board(board("."), remaining_mines=-1)
+
+    def test_api_reads_counter_from_full_page_html(self):
+        html = """
+            <div id="top_area_mines_10" class="hd_top-area-num0"></div>
+            <div id="top_area_mines_1" class="hd_top-area-num1"></div>
+            <div id="CellsBlock">
+                <div id="cell_0_0" class="hd_closed"></div>
+            </div>
+        """
+        result = solve(SolveRequest(html=html))
+        self.assertEqual(result["mines"], [{"x": 0, "y": 0}])
+        self.assertEqual((result["remaining_mines"], result["total_mines"]), (1, 1))
+
     def test_expert_fixture(self):
         result = solve_board(parse_board(EXAMPLE_HTML.read_text(encoding="utf-8")))
         self.assertEqual((result["width"], result["height"]), (30, 16))

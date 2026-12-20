@@ -64,7 +64,7 @@ function App() {
               id="html"
               value={html}
               onChange={(event) => setHtml(event.target.value)}
-              placeholder="Paste the AreaBlock HTML from Minesweeper.online"
+              placeholder="Paste the Minesweeper.online page HTML"
               spellCheck={false}
             />
             <div className="actions">
@@ -84,7 +84,11 @@ function App() {
 
           {result ? (
             <div className="result-meta">
-              <p>{result.summary}</p>
+              {result.remaining_mines !== null && result.total_mines !== null ? (
+                <p>
+                  {result.remaining_mines} {result.remaining_mines === 1 ? 'mine' : 'mines'} remaining ({result.total_mines} total)
+                </p>
+              ) : null}
               <div className="legend">
                 <span><i className="swatch safe" /> Safe to click</span>
                 <span><i className="swatch mine" /> Flag this mine</span>

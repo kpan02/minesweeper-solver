@@ -32,13 +32,13 @@ Import the repository as one project. Keep the root directory as `./` and use th
 
 ## Copy a board
 
-The game builds the board in the browser, so View Source will not work. Start a game, then run this in the DevTools console:
+The game builds the board in the browser, so View Source will not work. Start a game, then copy the page HTML. Inspecting the page and copying the outer HTML works, or run this in the DevTools console:
 
 ```js
-copy(document.getElementById('AreaBlock').outerHTML)
+copy(document.body.outerHTML)
 ```
 
-Paste that HTML into the app, or use **Paste from clipboard**. Copy a fresh snapshot after each move.
+Paste that HTML into the app, or use **Paste from clipboard**. Copy a fresh snapshot after each move. A full-page paste includes the remaining-mine counter, and the solver uses that count. Copying only `#AreaBlock` still works, but then the total mine count is unknown.
 
 Hints assume your flags are correct. The solver checks that the visible clues and flags admit a mine placement. It rejects contradictions, but a misplaced flag can still be consistent with the visible clues. If verification reaches its search limit, the app returns an error instead of partial hints.
 

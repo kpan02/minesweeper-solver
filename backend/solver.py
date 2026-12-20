@@ -1,6 +1,6 @@
 from collections import Counter
 from itertools import combinations
-from typing import Iterable, List, Set, Tuple
+from typing import Iterable, List, Optional, Set, Tuple
 
 from extractor.parse_html import Cell
 
@@ -20,11 +20,16 @@ class Contradiction(ValueError):
         super().__init__("The clues and flags conflict. Check your flags and copy the board again.")
 
 
-def solve_board(grid: List[List[Cell]]) -> dict:
+def solve_board(grid: List[List[Cell]], remaining_mines: Optional[int] = None) -> dict:
     if not grid or not grid[0]:
         raise ValueError("Board is empty")
 
-    safes, mines, unresolved = _deduce_moves(_build_constraints(grid))
+    constraints = _build_constraints(grid)
+    flag_count = sum(cell.state == "flag" for row in grid for cell in row)
+    if remaining_mines is not None:
+        constraints.add(_mine_count_constraint(grid, remaining_mines))
+
+    safes, mines, unresolved = _deduce_moves(constraints)
     _validate_unresolved(unresolved)
     safe_moves = sorted(safes)
     mine_moves = sorted(mines)
@@ -36,7 +41,8 @@ def solve_board(grid: List[List[Cell]]) -> dict:
         "safe": [{"x": x, "y": y} for x, y in safe_moves],
         "mines": [{"x": x, "y": y} for x, y in mine_moves],
         "certain": bool(safe_moves or mine_moves),
-        "summary": _summary(safe_moves, mine_moves),
+        "remaining_mines": remaining_mines,
+        "total_mines": None if remaining_mines is None else remaining_mines + flag_count,
     }
 
 
@@ -69,6 +75,22 @@ def _build_constraints(grid: List[List[Cell]]) -> set[Constraint]:
             constraints.add((frozenset(unknown), cell.value - flagged))
 
     return constraints
+
+
+def _mine_count_constraint(grid: List[List[Cell]], remaining_mines: int) -> Constraint:
+    """The counter is mines left after flags, so it applies to every unflagged closed cell."""
+    if remaining_mines < 0:
+        raise ValueError("The mine counter is negative. Check your flags and copy the board again.")
+
+    closed = {
+        (cell.x, cell.y)
+        for row in grid
+        for cell in row
+        if cell.state == "closed"
+    }
+    if remaining_mines > len(closed):
+        raise Contradiction()
+    return frozenset(closed), remaining_mines
 
 
 def _deduce_moves(
@@ -189,12 +211,3 @@ def _annotate_cells(
             })
         payload.append(payload_row)
     return payload
-
-
-def _summary(safe_moves: List[Coord], mine_moves: List[Coord]) -> str:
-    if not safe_moves and not mine_moves:
-        return "No certain moves from the current board. Use your own judgment for the next click."
-
-    safe_label = "safe click" if len(safe_moves) == 1 else "safe clicks"
-    mine_label = "mine" if len(mine_moves) == 1 else "mines"
-    return f"{len(safe_moves)} {safe_label}, {len(mine_moves)} {mine_label} to flag."
