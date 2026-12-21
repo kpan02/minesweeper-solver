@@ -44,12 +44,58 @@
   flex-direction: column;
 }
 
-label {
-  display: block;
+.input-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 8px;
   color: #444;
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+.live-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.live-toggle::after {
+  content: '';
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 10px center, white 7px, transparent 7.5px) #737373;
+}
+
+.live-toggle[aria-checked="true"]::after {
+  background-position: 14px 0;
+  background-color: #2563eb;
+}
+
+.live-toggle:hover:enabled {
+  color: #1d4ed8;
+}
+
+.live-toggle:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.live-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.error.sync-error {
+  margin-bottom: 8px;
 }
 
 textarea {

@@ -1,7 +1,59 @@
 // Chrome copies this function into the active tab, without its module scope.
-export function captureBoard(expectedOrigin) {
+export function captureBoard(expectedOrigin, liveId) {
   if (location.origin !== expectedOrigin) {
     return { error: 'The game tab changed. Try again.' }
+  }
+
+  if (liveId) {
+    // Keep the observer and the previous snapshot in this document, not the
+    // service worker, which Chrome can suspend between moves.
+    let previous
+    let timer
+    const board = '#AreaBlock, #CellsBlock, [id^="top_area_mines_"]'
+    const observer = new MutationObserver(changes => {
+      const relevant = changes.some(change =>
+        change.target.closest(board) ||
+        [...change.addedNodes, ...change.removedNodes].some(node =>
+          node.nodeType === Node.ELEMENT_NODE && (node.matches(board) || node.querySelector(board))
+        )
+      )
+      if (!relevant) return
+      clearTimeout(timer)
+      timer = setTimeout(publish, 100)
+    })
+
+    function stop() {
+      clearTimeout(timer)
+      observer.disconnect()
+      chrome.runtime.onMessage.removeListener(onMessage)
+      window.removeEventListener('pagehide', stop)
+    }
+
+    function onMessage(message) {
+      if (message.type === 'minesolver:stop' && message.liveId === liveId) stop()
+    }
+
+    async function publish() {
+      const snapshot = captureBoard(expectedOrigin)
+      if (snapshot.html && snapshot.html === previous) return
+      previous = snapshot.html
+      try {
+        const accepted = await chrome.runtime.sendMessage({
+          type: 'minesolver:update', liveId, ...snapshot,
+        })
+        if (!accepted) stop()
+      } catch {
+        stop()
+      }
+    }
+
+    chrome.runtime.onMessage.addListener(onMessage)
+    window.addEventListener('pagehide', stop)
+    observer.observe(document.documentElement, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-x', 'data-y'],
+    })
+    publish()
+    return { watching: true }
   }
 
   // Include the whole rendered board, even cells scrolled outside the viewport.
@@ -35,5 +87,9 @@ export function captureBoard(expectedOrigin) {
     const classes = [...digit.classList].filter(name => /^hdd?_top-area-num[-\d]$/.test(name))
     parts.push(`<div id="${digit.id}" class="${classes.join(' ')}"></div>`)
   }
-  return { html: parts.join(''), hasCounter: digits.length > 0 }
+  return {
+    html: parts.join(''),
+    hasCounter: digits.length > 0,
+    gameOver: cells.some(cell => cell.classList.contains('hd_mine')),
+  }
 }

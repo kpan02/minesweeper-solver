@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Minesweeper Solver Import",
-  "version": "1.0.0",
-  "description": "Send the current Minesweeper.online board to an open Minesweeper Solver tab on demand.",
-  "permissions": ["activeTab", "scripting"],
+  "version": "1.1.0",
+  "description": "Send Minesweeper.online boards to Minesweeper Solver on demand or with optional live sync.",
+  "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://minesolver.vercel.app/*"],
+  "optional_host_permissions": ["https://minesweeper.online/*", "https://www.minesweeper.online/*"],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

@@ -1,4 +1,5 @@
 import { captureBoard } from './capture.js'
+import './live.js'
 
 const solverUrl = 'https://minesolver.vercel.app/'
 

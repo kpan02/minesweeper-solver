@@ -10,6 +10,9 @@ function App() {
   const [result, setResult] = useState<SolveResult | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [live, setLive] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [syncError, setSyncError] = useState('')
   const latestRequest = useRef(0)
   const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
   const showLowestRisk = result ? lowestRiskKeys(result).size > 0 : false
@@ -40,9 +43,31 @@ function App() {
       void solveHtml(event.detail)
     }
 
+    function syncStatus(event: Event) {
+      if (!(event instanceof CustomEvent) || typeof event.detail?.active !== 'boolean') return
+      setConnecting(false)
+      setLive(event.detail.active)
+      setSyncError(typeof event.detail.error === 'string' ? event.detail.error : '')
+    }
+
     window.addEventListener('minesolver:import', importBoard)
-    return () => window.removeEventListener('minesolver:import', importBoard)
+    window.addEventListener('minesolver:status', syncStatus)
+    return () => {
+      window.removeEventListener('minesolver:import', importBoard)
+      window.removeEventListener('minesolver:status', syncStatus)
+    }
   }, [solveHtml])
+
+  function toggleLive() {
+    setSyncError('')
+    setConnecting(true)
+    const event = new CustomEvent('minesolver:live', { detail: !live, cancelable: true })
+    if (window.dispatchEvent(event)) {
+      setConnecting(false)
+      setLive(false)
+      setSyncError('Install or reload the Minesweeper Solver extension, then refresh this tab.')
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -83,7 +108,21 @@ function App() {
       <div className="workspace">
         <aside className="sidebar">
           <form onSubmit={onSubmit}>
-            <label htmlFor="html">Board HTML</label>
+            <div className="input-heading">
+              <label htmlFor="html">Board HTML</label>
+              <button
+                className="live-toggle"
+                type="button"
+                role="switch"
+                aria-checked={live}
+                aria-label="Live sync"
+                disabled={connecting}
+                onClick={toggleLive}
+              >
+                {connecting ? 'Connecting…' : 'Live sync'}
+              </button>
+            </div>
+            {syncError && <p className="error sync-error" role="status">{syncError}</p>}
             <textarea
               id="html"
               value={html}
