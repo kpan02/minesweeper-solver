@@ -68,34 +68,6 @@
 
 .efficiency-board .cell.closed {
   color: #000;
-  font: 14px/1 serif;
-}
-
-.efficiency-board .cell.number {
-  font-size: 19px;
-  font-weight: 900;
-}
-
-.efficiency-board .cell.flag {
-  background: #c0c0c0;
-  box-shadow: inset 2px 2px #fff, inset -2px -2px #888;
-}
-
-.efficiency-board .cell.flag span {
-  width: 14px;
-  height: 16px;
-  font-size: 0;
-  background: linear-gradient(#111 0 0) center bottom / 2px 11px no-repeat,
-    linear-gradient(#111 0 0) center bottom / 12px 3px no-repeat;
-}
-
-.efficiency-board .cell.flag span::before {
-  content: '';
-  display: block;
-  width: 9px;
-  height: 9px;
-  background: #e00;
-  clip-path: polygon(100% 0, 100% 100%, 0 50%);
 }
 
 /* The reference draws a translucent full tile for actions and a 30%

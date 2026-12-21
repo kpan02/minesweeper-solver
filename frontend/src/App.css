@@ -263,7 +263,11 @@ textarea:focus {
 
 .cell.risk {
   color: #171717;
-  font-size: 12px;
+}
+
+.cell.risk,
+.efficiency-board .cell.closed {
+  font-size: 10.8px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -277,20 +281,20 @@ textarea:focus {
 }
 
 .cell.number,
-.cell.opened,
-.cell.flag {
+.cell.opened {
   background: #bdbdbd;
   color: #000;
   box-shadow: none;
 }
 
 .cell.number {
-  font-size: 16px;
+  font-size: 20px;
   padding-top: 1px;
 }
 
 .cell.flag {
-  font-size: 17px;
+  background: #bcbcbc url('./flag.svg') center / contain no-repeat;
+  font-size: 0;
 }
 
 .cell.n1 { color: #0000ff; }
