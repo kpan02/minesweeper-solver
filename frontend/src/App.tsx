@@ -120,7 +120,10 @@ function App() {
     <div className="app">
       <header className="titlebar">
         <div className="titlebar-row">
-          <h1>Minesweeper Solver</h1>
+          <div className="titlebar-brand">
+            <img src="/icon.svg" alt="" width="32" height="32" />
+            <h1>Minesweeper Solver</h1>
+          </div>
           <button
             className="live-toggle"
             type="button"

@@ -20,11 +20,25 @@
   gap: 16px;
 }
 
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.titlebar-brand img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
 .titlebar h1 {
   margin: 0;
   font-size: 1.8rem;
   font-weight: 650;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .workspace {
@@ -442,7 +456,20 @@ textarea:focus {
     padding: 20px;
   }
 
+  .titlebar {
+    padding: 10px 16px;
+  }
+
+  .titlebar-brand {
+    gap: 8px;
+  }
+
+  .titlebar-brand img {
+    width: 26px;
+    height: 26px;
+  }
+
   .titlebar h1 {
-    font-size: 1.45rem;
+    font-size: 1.2rem;
   }
 }
