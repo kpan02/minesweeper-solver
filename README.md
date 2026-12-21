@@ -24,14 +24,12 @@ After editing extension files, click **Reload** on the extension card at `chrome
 
 ### Optional live sync
 
-1. Keep exactly one Minesweeper.online tab with a visible game and one solver tab open. Other websites are fine.
-2. Turn on **Live sync** next to **Board HTML** in the solver. The first time, allow Chrome's request for Minesweeper.online access.
-3. Play normally. The solver imports the current board immediately and updates after changes to the cells or mine counter. A cascade of changes is grouped into one update, and unchanged snapshots are skipped.
+Turn on **Live sync** next to **Board HTML** in the solver. The first time, allow Chrome's request for Minesweeper.online access. The extension remembers your choice until you turn it off.
 
-Turn the switch off to stop watching. Closing, reloading, or duplicating either tab also stops sync, as does revealing mines. Turn the switch back on to reconnect. Live sync starts off by default; the toolbar, manual input, and clipboard still work without it.
+With one game tab and one solver tab open, the solver updates as you play. When there isn't a single playable board, the display clears and waits. Start a new game or restore the tab pair and analysis resumes automatically. The toolbar, manual input, and clipboard still work independently.
 
 ### What the extension can access
 
 `activeTab` and `scripting` let the toolbar action read the current game once. Access to `https://minesolver.vercel.app/` lets the extension find the solver and deliver snapshots. Only rendered cells and counter digits are serialized, not the full page. The solver sends the HTML to its existing `/api/solve` endpoint just like a manual paste.
 
-Live sync adds optional access to `https://minesweeper.online/` and `https://www.minesweeper.online/`. Chrome remembers that permission until you revoke it in the extension's site access settings. Turning sync off disconnects the observer. Only the active tab pairing and session identifier go into Chrome's session storage. The extension doesn't save boards to disk, access the clipboard, modify the game page, or send game inputs.
+Live sync adds optional access to `https://minesweeper.online/` and `https://www.minesweeper.online/`. Chrome remembers that permission until you revoke it in the extension's site access settings. Turning sync off disconnects the observer. Chrome stores the sync preference locally and the active tab pairing only for the session. The extension doesn't save boards to disk, access the clipboard, modify the game page, or send game inputs.

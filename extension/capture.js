@@ -35,11 +35,13 @@ export function captureBoard(expectedOrigin, liveId) {
 
     async function publish() {
       const snapshot = captureBoard(expectedOrigin)
-      if (snapshot.html && snapshot.html === previous) return
-      previous = snapshot.html
+      // An empty snapshot clears stale hints without ending the watch.
+      const html = snapshot.gameOver ? '' : snapshot.html ?? ''
+      if (html === previous) return
+      previous = html
       try {
         const accepted = await chrome.runtime.sendMessage({
-          type: 'minesolver:update', liveId, ...snapshot,
+          type: 'minesolver:update', liveId, html,
         })
         if (!accepted) stop()
       } catch {
@@ -50,7 +52,7 @@ export function captureBoard(expectedOrigin, liveId) {
     chrome.runtime.onMessage.addListener(onMessage)
     window.addEventListener('pagehide', stop)
     observer.observe(document.documentElement, {
-      subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-x', 'data-y'],
+      subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-x', 'data-y', 'hidden', 'style'],
     })
     publish()
     return { watching: true }
@@ -90,6 +92,7 @@ export function captureBoard(expectedOrigin, liveId) {
   return {
     html: parts.join(''),
     hasCounter: digits.length > 0,
-    gameOver: cells.some(cell => cell.classList.contains('hd_mine')),
+    gameOver: cells.some(cell => cell.classList.contains('hd_mine')) ||
+      !cells.some(cell => cell.matches('.hd_closed:not(.hd_flag)')),
   }
 }

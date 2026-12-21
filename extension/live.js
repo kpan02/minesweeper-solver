@@ -2,88 +2,75 @@ import { captureBoard } from './capture.js'
 
 const solverOrigin = 'https://minesolver.vercel.app'
 const gameSites = chrome.runtime.getManifest().optional_host_permissions
-const pairError = 'Live sync needs exactly one Minesweeper.online tab and one solver tab.'
 const accessError = 'Allow access to Minesweeper.online to use live sync.'
 
-async function findPair(incognito) {
+function send(tabId, message) {
+  return chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => null)
+}
+
+// The preference outlives the tabs. Only a single ready pair needs an observer.
+async function reconcile({ reloadingId, toggledIn }) {
+  const { livePreference } = await chrome.storage.local.get('livePreference')
+  const { live } = await chrome.storage.session.get('live')
+  const incognito = livePreference?.incognito ?? live?.incognito ?? toggledIn
+  if (incognito === undefined) return
+
   const [games, solvers] = await Promise.all(
     [gameSites, `${solverOrigin}/*`].map(async url =>
       (await chrome.tabs.query({ url })).filter(tab => tab.incognito === incognito)
     )
   )
-  if (games.length !== 1 || solvers.length !== 1) return null
-  return { game: games[0], solver: solvers[0] }
-}
+  const [game] = games
+  const [solver] = solvers
+  const ready = livePreference && games.length === 1 && solvers.length === 1 &&
+    game.status === 'complete' && solver.status === 'complete'
+  if (ready && live?.gameId === game.id && live.solverId === solver.id &&
+      reloadingId !== game.id && reloadingId !== solver.id) return
 
-// Session storage survives worker suspension. Never persist the board or auto-start.
-async function currentSession() {
-  return (await chrome.storage.session.get('live')).live
-}
-
-async function stop(live, error = '') {
-  if ((await currentSession())?.liveId !== live.liveId) return
-  await chrome.storage.session.remove('live')
-  const message = { type: 'minesolver:stop', liveId: live.liveId, error }
-  await Promise.allSettled([live.gameId, live.solverId].map(tabId =>
-    chrome.tabs.sendMessage(tabId, message, { frameId: 0 })
-  ))
-}
-
-async function start(tab, liveId) {
-  // Request directly from the toggle's user gesture, before any other async work.
-  const granted = await chrome.permissions.request({ origins: gameSites })
-  if (!granted) return { error: accessError }
-  const pair = await findPair(tab.incognito)
-  if (pair?.solver.id !== tab.id) return { error: pairError }
-
-  const previous = await currentSession()
-  if (previous) await stop(previous)
-  const live = { liveId, gameId: pair.game.id, solverId: tab.id, incognito: tab.incognito }
-  await chrome.storage.session.set({ live })
-  try {
-    const [frame] = await chrome.scripting.executeScript({
-      target: { tabId: live.gameId },
-      func: captureBoard,
-      args: [new URL(pair.game.url).origin, liveId],
-    })
-    if (frame?.result?.watching) return { active: true }
-  } catch {
-    // A navigation or a changed site permission can prevent injection.
+  if (live) {
+    await chrome.storage.session.remove('live')
+    await send(live.gameId, { type: 'minesolver:stop', liveId: live.liveId })
   }
-  const error = 'Could not watch the game. Refresh the game tab and try again.'
-  await stop(live, error)
-  return { error }
+
+  const liveId = ready ? crypto.randomUUID() : null
+  const [connected] = await Promise.all(solvers.map(tab => send(tab.id, {
+    type: 'minesolver:state', active: !!livePreference, liveId,
+  })))
+  if (!liveId || !connected) return
+
+  await chrome.storage.session.set({ live: { liveId, gameId: game.id, solverId: solver.id, incognito } })
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId: game.id },
+    func: captureBoard,
+    args: [new URL(game.url).origin, liveId],
+  }).catch(() => [])
+  if (!frame?.result?.watching) await chrome.storage.session.remove('live')
+}
+
+// Chrome often reports several tab changes together. Install one observer at a time.
+let pending = Promise.resolve()
+function refresh(options = {}) {
+  pending = pending.catch(() => {}).then(() => reconcile(options))
+  return pending
 }
 
 async function handle(message, sender) {
-  const tab = sender.tab
-  if (sender.frameId !== 0 || !tab || !message.liveId) return false
-  if (message.type === 'minesolver:start' && sender.origin === solverOrigin) {
-    return start(tab, message.liveId)
+  if (sender.frameId !== 0 || !sender.tab) return false
+  if (message.type === 'minesolver:update') {
+    const { live } = await chrome.storage.session.get('live')
+    if (!live || sender.tab.id !== live.gameId || live.liveId !== message.liveId) return false
+    return send(live.solverId, message)
   }
 
-  const live = await currentSession()
-  if (!live || live.liveId !== message.liveId) return false
-  if (message.type === 'minesolver:stop' && tab.id === live.solverId) {
-    await stop(live)
-    return true
+  if (sender.origin !== solverOrigin) return false
+  if (message.type === 'minesolver:ready') return refresh()
+  const active = message.type === 'minesolver:start'
+  if (active && !await chrome.permissions.request({ origins: gameSites })) return { error: accessError }
+  if (active || message.type === 'minesolver:stop') {
+    await chrome.storage.local.set({ livePreference: active ? { incognito: sender.tab.incognito } : null })
+    await refresh({ toggledIn: sender.tab.incognito })
+    return { active }
   }
-  if (message.type !== 'minesolver:update' || tab.id !== live.gameId) return false
-
-  const pair = await findPair(live.incognito)
-  if (pair?.game.id !== live.gameId || pair.solver.id !== live.solverId) {
-    await stop(live, pairError)
-    return false
-  }
-  if (message.error || message.gameOver) {
-    await stop(live, message.error || 'Game over. Start a new game and turn live sync back on.')
-    return false
-  }
-  const response = await chrome.tabs.sendMessage(live.solverId, {
-    type: 'minesolver:import', liveId: live.liveId, html: message.html,
-  }, { frameId: 0 }).catch(() => null)
-  if (!response?.accepted) await stop(live, 'Refresh the solver and try again.')
-  return !!response?.accepted
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -91,21 +78,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true
 })
 
-async function checkTabs(tabId, closed) {
-  const live = await currentSession()
-  if (!live) return
-  if (tabId === live.gameId || tabId === live.solverId) {
-    await stop(live, 'A synced tab was closed or reloaded. Turn live sync back on to reconnect.')
-  } else if (!closed && !await findPair(live.incognito)) {
-    await stop(live, pairError)
-  }
-}
-
-chrome.tabs.onRemoved.addListener(tabId => checkTabs(tabId, true))
+chrome.tabs.onRemoved.addListener(() => refresh())
 chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.status === 'loading') checkTabs(tabId, false)
+  if (change.status) refresh({ reloadingId: change.status === 'loading' ? tabId : undefined })
 })
-chrome.permissions.onRemoved.addListener(async () => {
-  const live = await currentSession()
-  if (live) await stop(live, accessError)
-})
+chrome.permissions.onRemoved.addListener(() => refresh())

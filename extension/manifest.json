@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Minesweeper Solver Import",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Send Minesweeper.online boards to Minesweeper Solver on demand or with optional live sync.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://minesolver.vercel.app/*"],
@@ -28,6 +28,7 @@
   "content_scripts": [
     {
       "matches": ["https://minesolver.vercel.app/*"],
+      "run_at": "document_start",
       "js": ["solver.js"]
     }
   ]

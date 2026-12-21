@@ -17,7 +17,7 @@ function App() {
   const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
   const showLowestRisk = result ? lowestRiskKeys(result).size > 0 : false
 
-  const solveHtml = useCallback(async (nextHtml: string) => {
+  const solveHtml = useCallback(async (nextHtml: string, liveUpdate = false) => {
     // An extension import can arrive while a previous board is still solving.
     const request = ++latestRequest.current
     setLoading(true)
@@ -28,7 +28,7 @@ function App() {
     } catch (err) {
       if (request !== latestRequest.current) return
       setResult(null)
-      setError(err instanceof Error ? err.message : 'Could not solve that board.')
+      if (!liveUpdate) setError(err instanceof Error ? err.message : 'Could not solve that board.')
     } finally {
       if (request === latestRequest.current) setLoading(false)
     }
@@ -36,24 +36,33 @@ function App() {
 
   useEffect(() => {
     function importBoard(event: Event) {
-      if (!(event instanceof CustomEvent) || typeof event.detail !== 'string' || !event.detail.trim()) return
+      if (!(event instanceof CustomEvent) || typeof event.detail !== 'string') return
+      const liveUpdate = event.type === 'minesolver:update'
+      if (!event.detail.trim()) {
+        if (liveUpdate) clearBoard()
+        return
+      }
       event.preventDefault() // Tell the extension that the solver accepted the snapshot.
       setHtml(event.detail)
       setResult(null)
-      void solveHtml(event.detail)
+      void solveHtml(event.detail, liveUpdate)
     }
 
     function syncStatus(event: Event) {
       if (!(event instanceof CustomEvent) || typeof event.detail?.active !== 'boolean') return
+      event.preventDefault()
       setConnecting(false)
       setLive(event.detail.active)
       setSyncError(typeof event.detail.error === 'string' ? event.detail.error : '')
     }
 
     window.addEventListener('minesolver:import', importBoard)
+    window.addEventListener('minesolver:update', importBoard)
     window.addEventListener('minesolver:status', syncStatus)
+    window.dispatchEvent(new Event('minesolver:ready'))
     return () => {
       window.removeEventListener('minesolver:import', importBoard)
+      window.removeEventListener('minesolver:update', importBoard)
       window.removeEventListener('minesolver:status', syncStatus)
     }
   }, [solveHtml])
@@ -75,6 +84,9 @@ function App() {
   }
 
   function clearBoard() {
+    // A solve for the previous game may still be in flight.
+    latestRequest.current++
+    setLoading(false)
     setHtml('')
     setResult(null)
     setError('')
