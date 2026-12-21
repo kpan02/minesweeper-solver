@@ -122,3 +122,70 @@ test('Risky does not assume a low-confidence flag or fabricate grid-only odds', 
   grid.cells[1][0].hint = 'safe'
   assert.deepEqual(await risky(grid), await analyse(grid))
 })
+
+// Only the visible rows from the replay snapshots go into the solver.
+function expert(rows) {
+  return position(Array.from({ length: 16 }, (_, y) => (rows[y] ?? '').padEnd(30, '.')), 99)
+}
+
+test('Risky continues a corner flood but does not restart the opening midgame', async () => {
+  const rows = { 0: '01', 1: '01', 2: '13' }
+  const opening = await risky(expert(rows))
+  assert.equal(opening.tiles[29].hint, 'risk-clear')
+  assert.match(opening.tiles[29].tooltip, /Four-corner opening.*survival/)
+  assert.ok(opening.survival < 1)
+  const later = await risky(expert({ ...rows, 9: '..............1' }))
+  assert.ok(!later.tiles.some(t => t.tooltip?.includes('Four-corner opening')))
+})
+
+test('Lazy 4582904554: keep a break-even chord that sets up flag reuse', async () => {
+  const rows = {
+    0: '01...........................1',
+    1: '01',
+    2: '13',
+    15: '1............................1',
+  }
+  const board = expert(rows)
+  const first = await risky(board)
+  assert.equal(first.survival, 1)
+  assert.equal(first.tiles[32].hint, 'flag')
+  assert.equal(first.tiles[31].hint, 'chord')
+  assert.deepEqual(first.tiles.map(t => t.hint), (await analyse(board)).tiles.map(t => t.hint))
+  const second = await risky(expert({ ...rows, 0: '011..........................1', 1: '01F', 2: '134' }))
+  assert.equal(second.tiles[2].hint, 'chord')
+  assert.equal(second.tiles[32].hint, null)
+})
+
+test('haru. 5296589456: choose the reusable 50/50 flag and re-evaluate after the chord', async () => {
+  const rows = {
+    0: '1............................2',
+    14: '1111........................21',
+    15: '0001........................10',
+  }
+  const first = await risky(expert(rows))
+  assert.equal(first.survival, 0.5)
+  assert.equal(first.tiles[424].hint, 'risk-flag')
+  assert.equal(first.tiles[423].hint, 'risk-chord')
+  assert.match(first.message, /50\.0% survival/)
+  const second = await risky(expert({
+    ...rows,
+    13: '..223',
+    14: '1111F.......................21',
+    15: '00011.......................10',
+  }))
+  assert.equal(second.survival, 1)
+  assert.equal(second.tiles[454].hint, 'chord')
+})
+
+test('SilentSlendy 4812073712: seek a flood covering three known rim cells', async () => {
+  const board = expert({
+    0: '1............................1',
+    13: '22',
+    14: '01',
+    15: '01...........................1',
+  })
+  const { tiles } = await risky(board)
+  assert.equal(tiles[393].hint, 'risk-clear')
+  assert.match(tiles[393].tooltip, /Seek an opening.*79\.6% survival/)
+  assert.equal((await analyse(board)).tiles[392].hint, 'clear')
+})

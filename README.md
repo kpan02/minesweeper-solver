@@ -8,7 +8,10 @@ Every page load starts in **Standard**. It shows all certain moves and highlight
 
 **Efficiency** uses [JSMinesweeper’s Safe efficiency analyser](https://github.com/DavidNHill/JSMinesweeper/tree/155a2b573efa5382f1a25b47c65341ae843172e5) to recommend a click or a chord. Flag full red tiles first, then click the full green tile. A green number means to chord it (open all adjacent unflagged tiles). Small squares show other known safe cells and mines. A green center on a shaded tile indicates a guess, not a guaranteed safe move. As in Standard, existing flags are assumed correct.
 
-**Risky** is for efficiency personal bests. It prioritizes profitable guaranteed chords, then compares safe setups with opening hunts, clicks that could reveal a chordable number, and speculative flag-and-chord moves. It can recommend a gamble **even with safe moves available**. It takes more risks on smaller boards. These are local estimates of clicks saved, not a guarantee of a particular score.
+**Risky** is for efficiency personal bests. It starts from Efficiency's recommendation and looks one chord ahead, accounting for shared flags and overlapping reveals. It favors openings that could absorb multiple safe clicks and can recommend a gamble **even with safe moves available**.
+
+- On boards at least 9×9, Risky tries untouched corners while the visible position still looks like a corner opening. Each additional corner can lose the game.
+- Early on, Risky can suggest a 50/50 flag if the chord saves at least two clicks and could set up another chord using that flag. It becomes more conservative as the board opens. These are local estimates, not a prediction of your final score.
 
 - Keep following the usual red and green hints for proven moves. An **amber tile** is a guess. Hover for the reason.
 - For an **amber number**, place any red flags and the **striped purple** speculative flags, then chord the number. The legend shows the chance of surviving the whole move, not the chance of winning. Overlay percentages still describe individual mine risks.

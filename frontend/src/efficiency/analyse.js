@@ -23,7 +23,7 @@ export async function analyse(result, calculateZeros = false, risky = false) {
   if (!solver.countSolutions(board).finalSolutionsCount) throw Error('Invalid position')
   await solver(board, {
     playStyle: PLAY_STYLE_EFFICIENCY, fullProbability: true,
-    fullBFDA: true, hardcore: risky, calculateZeros, verbose: false,
+    fullBFDA: true, hardcore: false, calculateZeros, verbose: false,
   })
 
   const tiles = board.tiles.map(tile => ({
@@ -57,7 +57,7 @@ export async function analyse(result, calculateZeros = false, risky = false) {
   return { tiles, message }
 }
 
-function highlight(tiles, { target, flags, survival, value }) {
+function highlight(tiles, { target, flags, survival, value, corner }) {
   const gamble = survival < 1
   const action = flags ? 'chord' : 'clear'
   const tile = tiles[target.index]
@@ -65,7 +65,7 @@ function highlight(tiles, { target, flags, survival, value }) {
   const percent = survival > 0.9995 ? '>99.9' : (survival * 100).toFixed(1)
   const warning = gamble ? `Gamble: ${percent}% survival` : ''
   if (gamble) {
-    const reason = flags ? 'Guess-chord' : value === 0 ? 'Seek an opening'
+    const reason = flags ? 'Guess-chord' : corner ? 'Four-corner opening' : value === 0 ? 'Seek an opening'
       : value ? `Fish for a ${value}` : 'Forced guess'
     tile.tooltip += `\n${reason}. ${warning}`
   }
