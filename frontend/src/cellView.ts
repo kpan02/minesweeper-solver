@@ -47,25 +47,25 @@ function riskLabel(probability: number): string {
   return String(percent)
 }
 
-export function cellLabel(cell: Cell): string {
+export function cellLabel(cell: Cell, showRisk = true): string {
   if (cell.hint === 'safe') return '✓'
   if (cell.hint === 'mine') return ''
-  if (hasRisk(cell)) return riskLabel(cell.mine_probability)
+  if (showRisk && hasRisk(cell)) return riskLabel(cell.mine_probability)
   if (cell.state === 'flag') return '⚑'
   if (cell.state === 'mine') return '*'
   if (cell.state === 'number' && cell.value) return String(cell.value)
   return ''
 }
 
-export function cellClassName(cell: Cell, lowestRisk = false): string {
+export function cellClassName(cell: Cell, lowestRisk = false, showRisk = true): string {
   const classes = ['cell', cell.state]
   if (cell.state === 'number' && cell.value) {
     classes.push(NUMBER_CLASS[cell.value] ?? '')
   }
   if (cell.hint) {
     classes.push(`hint-${cell.hint}`)
-  } else if (hasRisk(cell)) {
-    classes.push('risk')
+  } else if (hasRisk(cell) || lowestRisk) {
+    if (showRisk && hasRisk(cell)) classes.push('risk')
     if (lowestRisk) classes.push('lowest-risk')
   }
   return classes.filter(Boolean).join(' ')

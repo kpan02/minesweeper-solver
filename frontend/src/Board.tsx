@@ -3,9 +3,10 @@ import type { SolveResult } from './types'
 
 type BoardProps = {
   result: SolveResult
+  showRisk: boolean
 }
 
-export function Board({ result }: BoardProps) {
+export function Board({ result, showRisk }: BoardProps) {
   const lowestRisk = lowestRiskKeys(result)
 
   return (
@@ -19,9 +20,9 @@ export function Board({ result }: BoardProps) {
           return (
             <div
               key={`${cell.x}-${cell.y}`}
-              className={cellClassName(cell, isLowestRisk)}
+              className={cellClassName(cell, isLowestRisk, showRisk)}
             >
-              {cellLabel(cell)}
+              {cellLabel(cell, showRisk)}
             </div>
           )
         })}

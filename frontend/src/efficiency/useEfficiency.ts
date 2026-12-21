@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SolveResult } from '../types'
 
-export type Overlay = 'none' | 'mine' | 'safety' | 'zero'
+export type Overlay = 'none' | 'mine'
 export type Tile = {
   hint: 'clear' | 'chord' | 'flag' | 'safe' | 'mine' | 'guess' | 'dead-guess'
     | 'alternative' | 'considered' | 'dead' | null
@@ -18,9 +18,9 @@ type Response = {
 
 // Never render a previous position's actions while the live board is changing.
 // Terminating the worker also cancels any outstanding brute-force search.
-export function useEfficiency(result: SolveResult | null, overlay: Overlay) {
+export function useEfficiency(result: SolveResult | null) {
   const [response, setResponse] = useState<Response | null>(null)
-  const calculateZeros = overlay === 'zero'
+  const calculateZeros = false
   useEffect(() => {
     if (!result) return
     const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })

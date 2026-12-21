@@ -6,7 +6,7 @@ import './efficiency.css'
 function percentage(tile: Tile, overlay: Overlay) {
   const { safety } = tile
   if (overlay === 'none' || safety == null || safety <= 0 || safety >= 1) return ''
-  const value = 100 * (overlay === 'zero' ? tile.zero ?? 0 : overlay === 'mine' ? 1 - safety : safety)
+  const value = 100 * (1 - safety)
   if (value > 0 && value <= 0.1) return '0.1'
   if (value > 0.1 && value < 9.95) return value.toFixed(1)
   if (value > 99 && value < 100) return '99'
@@ -31,8 +31,7 @@ export function EfficiencyHints({ analysis }: Props) {
       {hints.has('mine') && <span><i className="swatch eff-mine" />Other known mines</span>}
       {hints.has('considered') && <span><i className="swatch eff-considered" />Other guesses considered</span>}
       {hints.has('dead') && <span><i className="swatch eff-dead" />Dead tiles</span>}
-      <span>{analysis.message.split(/<\/?sup>/).map((text, i) =>
-        i % 2 ? <sup key={i}>{text}</sup> : text)}</span>
+      {analysis.message.includes('mine counter') && <span>{analysis.message}</span>}
     </div>
   )
 }

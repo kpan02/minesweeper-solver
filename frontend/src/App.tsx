@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { solveBoard } from './api'
 import { Board } from './Board'
-import { lowestRiskKeys } from './cellView'
 import { EfficiencyBoard, EfficiencyHints } from './efficiency/Efficiency'
 import { useEfficiency, type Overlay } from './efficiency/useEfficiency'
 import type { SolveResult } from './types'
@@ -12,7 +11,7 @@ function App() {
   const [result, setResult] = useState<SolveResult | null>(null)
   const [efficiency, setEfficiency] = useState(false)
   const [overlay, setOverlay] = useState<Overlay>('mine')
-  const analysis = useEfficiency(efficiency ? result : null, overlay)
+  const analysis = useEfficiency(efficiency ? result : null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [live, setLive] = useState(false)
@@ -168,57 +167,46 @@ function App() {
 
           {error ? <p className="error">{error}</p> : null}
 
-          {efficiency && (
-            <label className="overlay-picker">
-              Overlay
-              <select value={overlay} onChange={event => setOverlay(event.target.value as Overlay)}>
-                <option value="none">None</option>
-                <option value="safety">Safety %</option>
-                <option value="mine">Mine %</option>
-                <option value="zero">Zero %</option>
-              </select>
-            </label>
-          )}
-          {result ? (
+          <label className="overlay-picker">
+            Overlay
+            <select value={overlay} onChange={event => setOverlay(event.target.value as Overlay)}>
+              <option value="none">None</option>
+              <option value="mine">Risk %</option>
+            </select>
+          </label>
+          {(result || !efficiency) && (
             <div className="result-meta">
-              {result.remaining_mines !== null && result.total_mines !== null ? (
+              {result?.remaining_mines != null && result.total_mines != null ? (
                 <p>
                   {result.remaining_mines} {result.remaining_mines === 1 ? 'mine' : 'mines'} remaining ({result.total_mines} total)
                 </p>
               ) : null}
               {efficiency ? <EfficiencyHints analysis={analysis} /> : <StandardHints result={result} />}
             </div>
-          ) : null}
+          )}
         </aside>
 
         <main className="stage">
           {result && (efficiency
             ? <EfficiencyBoard result={result} overlay={overlay} analysis={analysis} />
-            : <Board result={result} />)}
+            : <Board result={result} showRisk={overlay === 'mine'} />)}
         </main>
       </div>
     </div>
   )
 }
 
-function StandardHints({ result }: { result: SolveResult }) {
-  const uncertainCell = result.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
+function StandardHints({ result }: { result: SolveResult | null }) {
+  const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
   return (
     <>
       <div className="legend">
         <span><i className="swatch safe" /> Safe to click</span>
         <span><i className="swatch mine" /> Flag this mine</span>
-        {uncertainCell && (
-          <span>
-            <i className="swatch closed" /> {uncertainCell.mine_probability != null ? 'Mine risk (%)' : 'Still unknown'}
-          </span>
-        )}
-        {lowestRiskKeys(result).size > 0 && (
-          <span><i className="swatch lowest" /> Lowest mine risk</span>
-        )}
+        <span><i className="swatch lowest" /> Lowest mine risk</span>
       </div>
       {uncertainCell && uncertainCell.mine_probability == null && (
-        <p>{result.remaining_mines == null
+        <p>{result?.remaining_mines == null
           ? 'Include the mine counter to see probabilities.'
           : 'This board is too complex for exact probabilities.'}</p>
       )}

@@ -4,7 +4,7 @@
 
 ## Solver modes
 
-Every page load starts in **Standard**. It shows all certain moves and highlights the lowest mine risk when a guess is necessary. Switch modes without importing the board again.
+Every page load starts in **Standard**. It shows all certain moves and highlights the lowest mine risk when a guess is necessary. Switch modes without importing the board again. The **Overlay** dropdown shows mine-risk percentages or hides them. With no overlay, Standard still marks the safest click in blue.
 
 **Efficiency** uses [JSMinesweeper’s Safe efficiency analyser](https://github.com/DavidNHill/JSMinesweeper/tree/155a2b573efa5382f1a25b47c65341ae843172e5) to recommend a click or a chord. Flag full red tiles first, then click the full green tile. A green number means to chord it (open all adjacent unflagged tiles). Small squares show other known safe cells and mines. A green center on a shaded tile indicates a guess, not a guaranteed safe move. As in Standard, existing flags are assumed correct.
 
