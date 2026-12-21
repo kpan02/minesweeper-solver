@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Minesweeper Solver Import",
+  "version": "1.0.0",
+  "description": "Send the current Minesweeper.online board to an open Minesweeper Solver tab on demand.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://minesolver.vercel.app/*"],
+  "action": {
+    "default_title": "Send this board to Minesweeper Solver"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://minesolver.vercel.app/*"],
+      "js": ["solver.js"]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { solveBoard } from './api'
 import { Board } from './Board'
 import { lowestRiskKeys } from './cellView'
@@ -10,21 +10,39 @@ function App() {
   const [result, setResult] = useState<SolveResult | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const latestRequest = useRef(0)
   const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
   const showLowestRisk = result ? lowestRiskKeys(result).size > 0 : false
 
-  async function solveHtml(nextHtml: string) {
+  const solveHtml = useCallback(async (nextHtml: string) => {
+    // An extension import can arrive while a previous board is still solving.
+    const request = ++latestRequest.current
     setLoading(true)
     setError('')
     try {
-      setResult(await solveBoard(nextHtml))
+      const nextResult = await solveBoard(nextHtml)
+      if (request === latestRequest.current) setResult(nextResult)
     } catch (err) {
+      if (request !== latestRequest.current) return
       setResult(null)
       setError(err instanceof Error ? err.message : 'Could not solve that board.')
     } finally {
-      setLoading(false)
+      if (request === latestRequest.current) setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    function importBoard(event: Event) {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== 'string' || !event.detail.trim()) return
+      event.preventDefault() // Tell the extension that the solver accepted the snapshot.
+      setHtml(event.detail)
+      setResult(null)
+      void solveHtml(event.detail)
+    }
+
+    window.addEventListener('minesolver:import', importBoard)
+    return () => window.removeEventListener('minesolver:import', importBoard)
+  }, [solveHtml])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -38,9 +56,11 @@ function App() {
   }
 
   async function pasteAndSolve() {
+    const request = latestRequest.current
     setError('')
     try {
       const text = await navigator.clipboard.readText()
+      if (request !== latestRequest.current) return
       if (!text.trim()) {
         setResult(null)
         setError('Clipboard is empty.')
@@ -49,6 +69,7 @@ function App() {
       setHtml(text)
       await solveHtml(text)
     } catch {
+      if (request !== latestRequest.current) return
       setError('Could not read the clipboard. Allow clipboard access, or paste the HTML yourself.')
     }
   }
