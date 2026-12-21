@@ -2,6 +2,16 @@
 
 [Open the solver](https://minesolver.vercel.app/) and paste board HTML manually, use **Paste from clipboard**, or import a snapshot with the optional Chrome extension.
 
+## Solver modes
+
+Every page load starts in **Standard**. It shows all certain moves and highlights the lowest mine risk when a guess is necessary. Switch modes without importing the board again.
+
+**Efficiency** uses [JSMinesweeper’s Safe efficiency analyser](https://github.com/DavidNHill/JSMinesweeper/tree/155a2b573efa5382f1a25b47c65341ae843172e5) to recommend a click or a chord. Flag full red tiles first, then click the full green tile. A green number means to chord it (open all adjacent unflagged tiles). Small squares show other known safe cells and mines. A green center on a shaded tile indicates a guess, not a guaranteed safe move. As in Standard, existing flags are assumed correct.
+
+Include the mine counter for full analysis. With only a grid, Efficiency compares guaranteed chords by clicks saved and otherwise suggests a known safe click. Live sync updates the recommendations but never plays moves.
+
+The MIT-licensed analysis engine runs locally in a worker. The pinned source and license are bundled in `frontend/src/efficiency/vendor.js`. From `frontend/`, run `node --test` to check the integration or `node scripts/vendor-efficiency.mjs` to regenerate the bundle.
+
 ## Chrome extension
 
 The extension targets the production solver only. Deploy the frontend with the import listener to Vercel before using it. No extension build or Chrome Web Store account is needed.

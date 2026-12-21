@@ -2,20 +2,23 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { solveBoard } from './api'
 import { Board } from './Board'
 import { lowestRiskKeys } from './cellView'
+import { EfficiencyBoard, EfficiencyHints } from './efficiency/Efficiency'
+import { useEfficiency, type Overlay } from './efficiency/useEfficiency'
 import type { SolveResult } from './types'
 import './App.css'
 
 function App() {
   const [html, setHtml] = useState('')
   const [result, setResult] = useState<SolveResult | null>(null)
+  const [efficiency, setEfficiency] = useState(false)
+  const [overlay, setOverlay] = useState<Overlay>('mine')
+  const analysis = useEfficiency(efficiency ? result : null, overlay)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [live, setLive] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [syncError, setSyncError] = useState('')
   const latestRequest = useRef(0)
-  const uncertainCell = result?.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
-  const showLowestRisk = result ? lowestRiskKeys(result).size > 0 : false
 
   const solveHtml = useCallback(async (nextHtml: string, liveUpdate = false) => {
     // An extension import can arrive while a previous board is still solving.
@@ -119,6 +122,14 @@ function App() {
 
       <div className="workspace">
         <aside className="sidebar">
+          <div className="mode-switch" role="group" aria-label="Solver mode">
+            <button type="button" aria-pressed={!efficiency} onClick={() => setEfficiency(false)}>
+              Standard
+            </button>
+            <button type="button" aria-pressed={efficiency} onClick={() => setEfficiency(true)}>
+              Efficiency
+            </button>
+          </div>
           <form onSubmit={onSubmit}>
             <div className="input-heading">
               <label htmlFor="html">Board HTML</label>
@@ -157,6 +168,17 @@ function App() {
 
           {error ? <p className="error">{error}</p> : null}
 
+          {efficiency && (
+            <label className="overlay-picker">
+              Overlay
+              <select value={overlay} onChange={event => setOverlay(event.target.value as Overlay)}>
+                <option value="none">None</option>
+                <option value="safety">Safety %</option>
+                <option value="mine">Mine %</option>
+                <option value="zero">Zero %</option>
+              </select>
+            </label>
+          )}
           {result ? (
             <div className="result-meta">
               {result.remaining_mines !== null && result.total_mines !== null ? (
@@ -164,32 +186,43 @@ function App() {
                   {result.remaining_mines} {result.remaining_mines === 1 ? 'mine' : 'mines'} remaining ({result.total_mines} total)
                 </p>
               ) : null}
-              <div className="legend">
-                <span><i className="swatch safe" /> Safe to click</span>
-                <span><i className="swatch mine" /> Flag this mine</span>
-                {uncertainCell && (
-                  <span>
-                    <i className="swatch closed" /> {uncertainCell.mine_probability != null ? 'Mine risk (%)' : 'Still unknown'}
-                  </span>
-                )}
-                {showLowestRisk && (
-                  <span><i className="swatch lowest" /> Lowest mine risk</span>
-                )}
-              </div>
-              {uncertainCell && uncertainCell.mine_probability == null && (
-                <p>{result.remaining_mines == null
-                  ? 'Include the mine counter to see probabilities.'
-                  : 'This board is too complex for exact probabilities.'}</p>
-              )}
+              {efficiency ? <EfficiencyHints analysis={analysis} /> : <StandardHints result={result} />}
             </div>
           ) : null}
         </aside>
 
         <main className="stage">
-          {result ? <Board result={result} /> : null}
+          {result && (efficiency
+            ? <EfficiencyBoard result={result} overlay={overlay} analysis={analysis} />
+            : <Board result={result} />)}
         </main>
       </div>
     </div>
+  )
+}
+
+function StandardHints({ result }: { result: SolveResult }) {
+  const uncertainCell = result.cells.flat().find(cell => cell.state === 'closed' && !cell.hint)
+  return (
+    <>
+      <div className="legend">
+        <span><i className="swatch safe" /> Safe to click</span>
+        <span><i className="swatch mine" /> Flag this mine</span>
+        {uncertainCell && (
+          <span>
+            <i className="swatch closed" /> {uncertainCell.mine_probability != null ? 'Mine risk (%)' : 'Still unknown'}
+          </span>
+        )}
+        {lowestRiskKeys(result).size > 0 && (
+          <span><i className="swatch lowest" /> Lowest mine risk</span>
+        )}
+      </div>
+      {uncertainCell && uncertainCell.mine_probability == null && (
+        <p>{result.remaining_mines == null
+          ? 'Include the mine counter to see probabilities.'
+          : 'This board is too complex for exact probabilities.'}</p>
+      )}
+    </>
   )
 }
 
