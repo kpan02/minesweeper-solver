@@ -40,18 +40,11 @@ export function lowestRiskKeys(result: SolveResult): Set<string> {
   )
 }
 
-function riskLabel(probability: number, precision = 0): string {
-  const percent = Number((probability * 100).toFixed(precision))
-  if (percent === 0) return precision ? '<0.01' : '<1'
-  if (percent === 100) return precision ? '>99.99' : '>99'
+function riskLabel(probability: number): string {
+  const percent = Number((probability * 100).toFixed(0))
+  if (percent === 0) return '<1'
+  if (percent === 100) return '>99'
   return String(percent)
-}
-
-export function cellTitle(cell: Cell, lowestRisk = false): string {
-  const position = `(${cell.x}, ${cell.y})`
-  if (!hasRisk(cell)) return position
-  const risk = `${position} · ${riskLabel(cell.mine_probability, 2)}% mine risk`
-  return lowestRisk ? `${risk} · lowest` : risk
 }
 
 export function cellLabel(cell: Cell): string {
