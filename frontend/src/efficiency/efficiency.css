@@ -17,6 +17,17 @@
   cursor: pointer;
 }
 
+.risk-note {
+  margin: -8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #595959;
+}
+
+.risk-warning {
+  color: #904000;
+}
+
 .mode-switch button:hover {
   color: #1d4ed8;
 }
@@ -87,6 +98,29 @@
 .eff-guess, .eff-considered { --tint: orange; }
 .eff-dead-guess, .eff-dead { --tint: black; }
 .eff-alternative { --tint: blue; }
+
+.eff-risk-clear, .eff-risk-chord {
+  --tint: #ffc13d;
+  --ring: #924000;
+}
+
+.eff-risk-flag {
+  --tint: #cb9aff;
+  --ring: #6021a0;
+}
+
+:is(.eff-risk-clear, .eff-risk-chord, .eff-risk-flag)::before {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.eff-risk-flag::before {
+  background: repeating-linear-gradient(135deg, var(--tint) 0 4px, #dfbeff 4px 8px);
+}
+
+.eff-risk-clear span, .eff-risk-flag span {
+  font-weight: bold;
+}
 
 .eff-safe::before,
 .eff-mine::before {

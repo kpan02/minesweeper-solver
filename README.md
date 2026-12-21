@@ -8,7 +8,13 @@ Every page load starts in **Standard**. It shows all certain moves and highlight
 
 **Efficiency** uses [JSMinesweeper’s Safe efficiency analyser](https://github.com/DavidNHill/JSMinesweeper/tree/155a2b573efa5382f1a25b47c65341ae843172e5) to recommend a click or a chord. Flag full red tiles first, then click the full green tile. A green number means to chord it (open all adjacent unflagged tiles). Small squares show other known safe cells and mines. A green center on a shaded tile indicates a guess, not a guaranteed safe move. As in Standard, existing flags are assumed correct.
 
-Include the mine counter for full analysis. With only a grid, Efficiency compares guaranteed chords by clicks saved and otherwise suggests a known safe click. Live sync updates the recommendations but never plays moves.
+**Risky** is for efficiency personal bests. It prioritizes profitable guaranteed chords, then compares safe setups with opening hunts, clicks that could reveal a chordable number, and speculative flag-and-chord moves. It can recommend a gamble **even with safe moves available**. It takes more risks on smaller boards. These are local estimates of clicks saved, not a guarantee of a particular score.
+
+- Keep following the usual red and green hints for proven moves. An **amber tile** is a guess. Hover for the reason.
+- For an **amber number**, place any red flags and the **striped purple** speculative flags, then chord the number. The legend shows the chance of surviving the whole move, not the chance of winning. Overlay percentages still describe individual mine risks.
+- Live sync keeps the gamble warning through those flag placements. A fresh analysis assumes existing flags are correct, so remove any speculative flags before switching modes or starting a separate analysis.
+
+Include the mine counter for full analysis. With only a grid, both efficiency modes compare guaranteed chords by clicks saved and otherwise suggest a known safe click. Live sync updates the recommendations but never plays moves.
 
 The MIT-licensed analysis engine runs locally in a worker. The pinned source and license are bundled in `frontend/src/efficiency/vendor.js`. From `frontend/`, run `node --test` to check the integration or `node scripts/vendor-efficiency.mjs` to regenerate the bundle.
 

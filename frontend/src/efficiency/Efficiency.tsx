@@ -21,7 +21,13 @@ export function EfficiencyHints({ analysis }: Props) {
   const hints = new Set(analysis.tiles.map(tile => tile.hint))
   return (
     <div className="legend" role="status">
+      {analysis.survival != null && analysis.survival < 1 && (
+        <strong className="risk-warning">{analysis.message}</strong>
+      )}
       {hints.has('flag') && <span><i className="swatch eff-flag" />Flag the red tiles first</span>}
+      {hints.has('risk-flag') && <span><i className="swatch eff-risk-flag" />Flag purple tiles (unproven mines)</span>}
+      {hints.has('risk-chord') && <span><i className="swatch eff-risk-chord" />Chord the amber number after flagging</span>}
+      {hints.has('risk-clear') && <span><i className="swatch eff-risk-clear" />Click the amber tile (guess)</span>}
       {hints.has('chord') && <span><i className="swatch eff-clear" />Chord the green number</span>}
       {hints.has('clear') && <span><i className="swatch eff-clear" />Click the green tile</span>}
       {(hints.has('guess') || hints.has('dead-guess')) && (

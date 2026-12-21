@@ -1,10 +1,11 @@
 import {
   ACTION_CHORD, ACTION_FLAG, Board, message, PLAY_STYLE_EFFICIENCY, solver,
 } from './vendor.js'
+import { chooseRiskyMove } from './risky.js'
 
 // Only the imported position is input to the analyser. Passing the standard
 // solver's deductions as flags would change the cost of every chord.
-export async function analyse(result, calculateZeros = false) {
+export async function analyse(result, calculateZeros = false, risky = false) {
   const { width, height, total_mines: mines, cells } = result
   if (mines == null) return withoutCounter(result)
   const board = new Board(1, width, height, mines, '', 'safe')
@@ -22,7 +23,7 @@ export async function analyse(result, calculateZeros = false) {
   if (!solver.countSolutions(board).finalSolutionsCount) throw Error('Invalid position')
   await solver(board, {
     playStyle: PLAY_STYLE_EFFICIENCY, fullProbability: true,
-    fullBFDA: true, hardcore: false, calculateZeros, verbose: false,
+    fullBFDA: true, hardcore: risky, calculateZeros, verbose: false,
   })
 
   const tiles = board.tiles.map(tile => ({
@@ -36,6 +37,15 @@ export async function analyse(result, calculateZeros = false) {
   for (const tile of board.unflaggedMines) tiles[tile.index].hint = 'mine'
   for (const tile of board.considered) tiles[tile.index].hint = 'considered'
   for (const tile of board.deadTiles) tiles[tile.index].hint = 'dead'
+  if (risky) {
+    const move = chooseRiskyMove(board)
+    if (move) return highlight(tiles, move)
+    // No click-saving setup: keep the engine's win-oriented forced guess.
+    const guess = board.nextMoves[0]
+    if (guess && guess.prob > 0 && guess.prob < 1) {
+      return highlight(tiles, { target: board.getTileXY(guess.x, guess.y), survival: guess.prob })
+    }
+  }
   for (const [i, move] of board.nextMoves.entries()) {
     const tile = tiles[move.y * width + move.x]
     if (move.action === ACTION_CHORD) tile.hint = 'chord'
@@ -45,6 +55,47 @@ export async function analyse(result, calculateZeros = false) {
     else tile.hint = 'alternative'
   }
   return { tiles, message }
+}
+
+function highlight(tiles, { target, flags, survival, value }) {
+  const gamble = survival < 1
+  const action = flags ? 'chord' : 'clear'
+  const tile = tiles[target.index]
+  tile.hint = gamble ? `risk-${action}` : action
+  const percent = survival > 0.9995 ? '>99.9' : (survival * 100).toFixed(1)
+  const warning = gamble ? `Gamble: ${percent}% survival` : ''
+  if (gamble) {
+    const reason = flags ? 'Guess-chord' : value === 0 ? 'Seek an opening'
+      : value ? `Fish for a ${value}` : 'Forced guess'
+    tile.tooltip += `\n${reason}. ${warning}`
+  }
+  for (const flag of flags ?? []) {
+    const mark = tiles[flag.index]
+    if (flag.isSolverFoundBomb()) mark.hint = 'flag'
+    else {
+      mark.hint = 'risk-flag'
+      mark.tooltip += `\nUnproven flag. ${warning} for the entire chord`
+    }
+  }
+  return { tiles, message: warning, survival }
+}
+
+// Live sync can send a snapshot between placing a speculative flag and
+// chording. Don't reinterpret that flag as proof the chord is safe.
+export function continueChord(previous, result) {
+  if (!previous?.analysis?.tiles.some(t => t.hint === 'risk-chord')) return null
+  const { result: before, analysis } = previous
+  if (before.width !== result.width || before.height !== result.height ||
+      before.total_mines !== result.total_mines) return null
+  const tiles = analysis.tiles.slice()
+  for (const cell of result.cells.flat()) {
+    const old = before.cells[cell.y][cell.x]
+    if (cell.state === old.state && cell.value === old.value) continue
+    const i = cell.y * result.width + cell.x
+    if (cell.state !== 'flag' || !['flag', 'risk-flag'].includes(tiles[i].hint)) return null
+    tiles[i] = { hint: null }
+  }
+  return { ...analysis, tiles }
 }
 
 // A grid-only paste has no global mine budget. Rank guaranteed moves by

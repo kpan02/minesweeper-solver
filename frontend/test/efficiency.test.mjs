@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyse } from '../src/efficiency/analyse.js'
+import { analyse, continueChord } from '../src/efficiency/analyse.js'
 
 function position(rows, total_mines) {
   const cells = rows.map((row, y) => Array.from(row, (symbol, x) => {
@@ -56,4 +56,69 @@ test('grid-only snapshots use verified hints and do not invent probabilities', a
   const complete = await analyse(board)
   assert.equal(complete.tiles[0].hint, 'chord')
   assert.match(complete.message, /mine counter/)
+})
+
+const risky = board => analyse(board, false, true)
+
+test('Risky takes a profitable guaranteed chord before gambling', async () => {
+  const { tiles, survival } = await risky(position(['.....', '1F...', '.....'], 4))
+  assert.equal(survival, 1)
+  assert.equal(tiles[5].hint, 'chord')
+  assert.equal(tiles[6].hint, null)
+  assert.ok(!tiles.some(t => t.hint?.startsWith('risk-')))
+})
+
+test('Risky can fish for a 1 while a safe click exists without changing Efficiency', async () => {
+  const board = position(['....1', '..1..', '....1', '..F..'], 3)
+  const original = structuredClone(board)
+  const { tiles, survival } = await risky(board)
+  assert.equal(tiles[11].hint, 'risk-clear')
+  assert.match(tiles[11].tooltip, /Fish for a 1.*91\.7% survival/)
+  assert.ok(Math.abs(survival - 11 / 12) < 1e-7)
+  assert.equal(tiles[13].hint, 'safe')
+  assert.equal((await analyse(board)).tiles[13].hint, 'clear')
+  assert.deepEqual(board, original)
+})
+
+test('Risky can hunt an opening and labels forced guesses as gambles too', async () => {
+  const hunt = await risky(position(['.1...', '.....', '..2..', '..2.1'], 4))
+  assert.equal(hunt.tiles[2].hint, 'risk-clear')
+  assert.match(hunt.tiles[2].tooltip, /opening/)
+  const forced = await risky(position(['.1.'], 1))
+  assert.equal(forced.survival, 0.5)
+  assert.equal(forced.tiles.filter(t => t.hint === 'risk-clear').length, 1)
+  assert.ok(!forced.tiles.some(t => t.hint === 'risk-flag' || t.hint === 'clear'))
+})
+
+test('guess-chord uses joint odds and keeps its warning through live flag updates', async () => {
+  const rows = ['.....', '1...1', '1.2.1', '1...1', '.....', '.....', '.....', '.....']
+  const result = position(rows, 3)
+  const analysis = await risky(result)
+  // Each flag is right in 21/25 layouts, but only 17/25 have both correct.
+  assert.equal(analysis.survival, 17 / 25)
+  assert.equal(analysis.tiles[12].hint, 'risk-chord')
+  for (const i of [11, 13]) {
+    assert.equal(analysis.tiles[i].hint, 'risk-flag')
+    assert.ok(Math.abs(analysis.tiles[i].safety - 4 / 25) < 1e-7)
+    assert.match(analysis.tiles[i].tooltip, /68\.0% survival/)
+  }
+  rows[2] = '1F2.1'
+  const partial = position(rows, 3)
+  const next = continueChord({ result, analysis }, partial)
+  assert.equal(next.tiles[11].hint, null)
+  assert.equal(next.tiles[13].hint, 'risk-flag')
+  rows[2] = '1F2F1'
+  const pending = continueChord({ result: partial, analysis: next }, position(rows, 3))
+  assert.equal(pending.tiles[12].hint, 'risk-chord')
+  assert.match(pending.message, /Gamble: 68\.0% survival/)
+  rows[1] = '11111'
+  assert.equal(continueChord({ result, analysis }, position(rows, 3)), null)
+})
+
+test('Risky does not assume a low-confidence flag or fabricate grid-only odds', async () => {
+  const uncertain = await risky(position(['.....', '..1..', '.....'], 2))
+  assert.ok(!uncertain.tiles.some(t => t.hint === 'risk-flag'))
+  const grid = position(['1F', '..'], null)
+  grid.cells[1][0].hint = 'safe'
+  assert.deepEqual(await risky(grid), await analyse(grid))
 })

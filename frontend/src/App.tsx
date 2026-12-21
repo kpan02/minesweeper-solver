@@ -6,12 +6,15 @@ import { useEfficiency, type Overlay } from './efficiency/useEfficiency'
 import type { SolveResult } from './types'
 import './App.css'
 
+const modes = ['Standard', 'Efficiency', 'Risky'] as const
+
 function App() {
   const [html, setHtml] = useState('')
   const [result, setResult] = useState<SolveResult | null>(null)
-  const [efficiency, setEfficiency] = useState(false)
+  const [mode, setMode] = useState<typeof modes[number]>('Standard')
+  const efficiency = mode !== 'Standard'
   const [overlay, setOverlay] = useState<Overlay>('mine')
-  const analysis = useEfficiency(efficiency ? result : null)
+  const analysis = useEfficiency(efficiency ? result : null, mode === 'Risky')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [live, setLive] = useState(false)
@@ -122,13 +125,16 @@ function App() {
       <div className="workspace">
         <aside className="sidebar">
           <div className="mode-switch" role="group" aria-label="Solver mode">
-            <button type="button" aria-pressed={!efficiency} onClick={() => setEfficiency(false)}>
-              Standard
-            </button>
-            <button type="button" aria-pressed={efficiency} onClick={() => setEfficiency(true)}>
-              Efficiency
-            </button>
+            {modes.map(name => (
+              <button key={name} type="button" aria-pressed={mode === name}
+                onClick={() => setMode(name)}>
+                {name}
+              </button>
+            ))}
           </div>
+          {mode === 'Risky' && (
+            <p className="risk-note">Risky efficiency may suggest a gamble even when safe moves exist.</p>
+          )}
           <form onSubmit={onSubmit}>
             <div className="input-heading">
               <label htmlFor="html">Board HTML</label>
