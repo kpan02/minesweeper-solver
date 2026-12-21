@@ -4,7 +4,7 @@
 
 ## Solver modes
 
-Every page load starts in **Standard**. It shows all certain moves and highlights the lowest mine risk when a guess is necessary. Switch modes without importing the board again. The **Overlay** dropdown shows mine-risk percentages or hides them. With no overlay, Standard still marks the safest click in blue.
+Every page load starts in **Standard**. It shows all certain moves and highlights the lowest mine risk when a guess is necessary. Switch modes without importing the board again. The **Risk %** toggle shows mine-risk percentages or hides them. With no overlay, Standard still marks the safest click in blue.
 
 **Efficiency** uses [JSMinesweeper’s Safe efficiency analyser](https://github.com/DavidNHill/JSMinesweeper/tree/155a2b573efa5382f1a25b47c65341ae843172e5) to recommend a click or a chord. Flag full red tiles first, then click the full green tile. A green number means to chord it (open all adjacent unflagged tiles). Small squares show other known safe cells and mines. A green center on a shaded tile indicates a guess, not a guaranteed safe move. As in Standard, existing flags are assumed correct.
 
@@ -43,7 +43,7 @@ After editing extension files, click **Reload** on the extension card at `chrome
 
 ### Optional live sync
 
-Turn on **Live sync** next to **Board HTML** in the solver. The first time, allow Chrome's request for Minesweeper.online access. The extension remembers your choice until you turn it off.
+Turn on **Live sync** in the title bar of the solver. The first time, allow Chrome's request for Minesweeper.online access. The extension remembers your choice until you turn it off.
 
 With one game tab and one solver tab open, the solver updates as you play. When there isn't a single playable board, the display clears and waits. Start a new game or restore the tab pair and analysis resumes automatically. The toolbar, manual input, and clipboard still work independently.
 

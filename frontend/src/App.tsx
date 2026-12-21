@@ -13,7 +13,7 @@ function App() {
   const [result, setResult] = useState<SolveResult | null>(null)
   const [mode, setMode] = useState<typeof modes[number]>('Standard')
   const efficiency = mode !== 'Standard'
-  const [overlay, setOverlay] = useState<Overlay>('mine')
+  const [overlay, setOverlay] = useState<Overlay>('none')
   const analysis = useEfficiency(efficiency ? result : null, mode === 'Risky')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -119,7 +119,21 @@ function App() {
   return (
     <div className="app">
       <header className="titlebar">
-        <h1>Minesweeper Solver</h1>
+        <div className="titlebar-row">
+          <h1>Minesweeper Solver</h1>
+          <button
+            className="live-toggle"
+            type="button"
+            role="switch"
+            aria-checked={live}
+            aria-label="Live sync"
+            disabled={connecting}
+            onClick={toggleLive}
+          >
+            {connecting ? 'Connecting…' : 'Live sync'}
+          </button>
+        </div>
+        {syncError && <p className="error sync-error" role="status">{syncError}</p>}
       </header>
 
       <div className="workspace">
@@ -136,21 +150,7 @@ function App() {
             <p className="risk-note">Risky efficiency may suggest a gamble even when safe moves exist.</p>
           )}
           <form onSubmit={onSubmit}>
-            <div className="input-heading">
-              <label htmlFor="html">Board HTML</label>
-              <button
-                className="live-toggle"
-                type="button"
-                role="switch"
-                aria-checked={live}
-                aria-label="Live sync"
-                disabled={connecting}
-                onClick={toggleLive}
-              >
-                {connecting ? 'Connecting…' : 'Live sync'}
-              </button>
-            </div>
-            {syncError && <p className="error sync-error" role="status">{syncError}</p>}
+            <label className="input-heading" htmlFor="html">Board HTML</label>
             <textarea
               id="html"
               value={html}
@@ -173,29 +173,40 @@ function App() {
 
           {error ? <p className="error">{error}</p> : null}
 
-          <label className="overlay-picker">
-            Overlay
-            <select value={overlay} onChange={event => setOverlay(event.target.value as Overlay)}>
-              <option value="none">None</option>
-              <option value="mine">Risk %</option>
-            </select>
-          </label>
           {(result || !efficiency) && (
             <div className="result-meta">
-              {result?.remaining_mines != null && result.total_mines != null ? (
-                <p>
-                  {result.remaining_mines} {result.remaining_mines === 1 ? 'mine' : 'mines'} remaining ({result.total_mines} total)
-                </p>
-              ) : null}
               {efficiency ? <EfficiencyHints analysis={analysis} /> : <StandardHints result={result} />}
             </div>
           )}
         </aside>
 
         <main className="stage">
-          {result && (efficiency
-            ? <EfficiencyBoard result={result} overlay={overlay} analysis={analysis} />
-            : <Board result={result} showRisk={overlay === 'mine'} />)}
+          {result && (
+            <div className="board-panel">
+              <div className="board-toolbar">
+                {result.remaining_mines != null ? (
+                  <p
+                    className="mine-count"
+                    aria-label={`${result.remaining_mines} ${result.remaining_mines === 1 ? 'mine' : 'mines'} remaining`}
+                  >
+                    {result.remaining_mines}
+                  </p>
+                ) : null}
+                <button
+                  className="overlay-toggle"
+                  type="button"
+                  role="switch"
+                  aria-checked={overlay === 'mine'}
+                  onClick={() => setOverlay(overlay === 'mine' ? 'none' : 'mine')}
+                >
+                  Risk %
+                </button>
+              </div>
+              {efficiency
+                ? <EfficiencyBoard result={result} overlay={overlay} analysis={analysis} />
+                : <Board result={result} showRisk={overlay === 'mine'} />}
+            </div>
+          )}
         </main>
       </div>
     </div>

@@ -39,29 +39,9 @@
   color: #1d4ed8;
 }
 
-.mode-switch button:focus-visible,
-.overlay-picker select:focus-visible {
+.mode-switch button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
-}
-
-.overlay-picker {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #444;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.overlay-picker select {
-  background: white;
-  color: #111;
-  border: 1px solid #c4c4c4;
-  border-radius: 6px;
-  padding: 6px 10px;
-  font: inherit;
-  font-weight: 400;
 }
 
 .efficiency-board .cell,
